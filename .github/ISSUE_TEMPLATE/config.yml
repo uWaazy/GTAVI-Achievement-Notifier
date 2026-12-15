@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation & Installation (EN)
+    url: https://github.com/uWaazy/GTAVI-Achievement-Notifier/blob/main/README.md
+    about: Check runner folder paths, hotkeys, and overlay features before opening an issue.
+  - name: Documentação e Instalação (PT-BR)
+    url: https://github.com/uWaazy/GTAVI-Achievement-Notifier/blob/main/docs/readme/README.pt-BR.md
+    about: Confira os caminhos de instalação nos runners, atalhos e recursos antes de abrir uma issue.
+  - name: Documentación e Instalación (ES)
+    url: https://github.com/uWaazy/GTAVI-Achievement-Notifier/blob/main/docs/readme/README.es.md
+    about: Revisa las rutas de instalación en runners, atajos y funciones antes de abrir un issue.
+  - name: Playnite Local Achievements Plugin
+    url: https://github.com/uWaazy/Local-Achievements
+    about: Companion Playnite plugin 100% compatible with rage9-achievements-events.json.

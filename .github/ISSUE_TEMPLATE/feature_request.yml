@@ -1,0 +1,37 @@
+name: "Feature Request / Suggestion"
+description: Suggest a new notification style, overlay improvement, audio tweak, or feature for RAGE9 Achievement Notifier.
+title: "[Suggestion]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **RAGE9 Achievement Notifier** even better? Share it below!
+        *You can write in English, Portuguese (PT-BR), or Spanish (ES).*
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - New Notification Style / Animation
+        - Vice Neon / Xbox / PS5 / Steam Style Improvement
+        - In-Game Overlay (Settings / Achievements List)
+        - Audio / Synthesized Chime / WAV Support
+        - Hotkeys / Controller Support
+        - Playnite Local Achievements Integration
+        - Localization (New Language / Translation Fix)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Describe your suggestion
+      placeholder: Explain what you would like to see added or improved and how it should behave in-game.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Visual Reference / Mockup (Optional)
+      description: Link or attach a clean UI mockup (please do not upload leaked game screenshots).

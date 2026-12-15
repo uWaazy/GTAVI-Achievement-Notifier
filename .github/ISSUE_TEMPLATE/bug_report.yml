@@ -1,0 +1,95 @@
+name: "Bug Report / Crash / Hook Issue"
+description: Report a bug, crash, hook failure, visual glitch, or achievement sync issue in RAGE9 Achievement Notifier.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Fill in the details below so we can diagnose and fix the issue accurately.
+        *You can write in English, Portuguese (PT-BR), or Spanish (ES).*
+        **DMCA notice:** Do **not** upload copyrighted game executables, leaked footage, or `mods/icons/` / `mods/sounds/` files.
+  - type: dropdown
+    id: mod_version
+    attributes:
+      label: Mod Version
+      options:
+        - v1.0.0 (Latest)
+        - Older / Custom build
+    validations:
+      required: true
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: Issue Type
+      options:
+        - Crash / Freeze on Launch or In-Game
+        - Hook Not Triggering / No Notifications
+        - False Positive / Repeated Notification
+        - Visual / Overlay Glitch (Toast or F7 Menu)
+        - Audio / Custom WAV Sound
+        - Hotkey / Input Lock Conflict
+        - Playnite Local Achievements JSON Sync
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: runner
+    attributes:
+      label: Runner / Port
+      options:
+        - Vodka
+        - Clancy
+        - LarpNeo
+        - LarpCity
+        - Doomsday
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: active_style
+    attributes:
+      label: Active Notification Style
+      options:
+        - Vice Neon (2026)
+        - Xbox Series (2026)
+        - PlayStation 5 (2026)
+        - Steam (2026)
+    validations:
+      required: true
+  - type: input
+    id: gpu_upscaler
+    attributes:
+      label: GPU & Frame Generation / Upscaler (Optional)
+      description: Helps diagnose overlay or input conflicts with DLSS FG, XeSS FG, or OptiScaler.
+      placeholder: "e.g., RTX 4070 + DLSS Frame Gen / OptiScaler"
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and mention whether `Test Notification` inside the overlay works.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Place rage9_ach_notifier.dll in mods\...
+        2. Launch runner and load save...
+        3. Press F7 or trigger achievement...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (`logs\rage9-ach-notifier.log`)
+      description: Paste the relevant lines from `logs\rage9-ach-notifier.log` below (mask any personal Windows username paths before posting).
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Quick Verification
+      options:
+        - label: I placed `rage9_ach_notifier.dll` in the correct `mods\` (or `bin\mods\`) folder for my runner.
+          required: true
+        - label: I confirmed this happens on the latest release (and did not attach copyrighted assets).
+          required: false
