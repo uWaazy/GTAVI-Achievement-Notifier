@@ -12,7 +12,7 @@ Mod standalone em C++17 (zero dependências externas) que intercepta eventos rea
 
 | Painel `F7` — Configurações | Painel `F7` — Conquistas (`X / 55`) |
 | :---: | :---: |
-| ![Overlay Configurações](../previews/overlay-config.png) | ![Overlay Conquistas](../previews/overlay-lista.png) |
+| ![Overlay Configurações](../previews/f7-settings.png) | ![Overlay Conquistas](../previews/f7-achievements.png) |
 
 ---
 

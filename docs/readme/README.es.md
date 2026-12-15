@@ -12,7 +12,7 @@ Mod independiente en C++17 (cero dependencias externas) que intercepta eventos r
 
 | Panel `F7` — Configuración | Panel `F7` — Logros (`X / 55`) |
 | :---: | :---: |
-| ![Overlay Configuración](../previews/overlay-config.png) | ![Overlay Logros](../previews/overlay-lista.png) |
+| ![Overlay Configuración](../previews/f7-settings.png) | ![Overlay Logros](../previews/f7-achievements.png) |
 
 ---
 

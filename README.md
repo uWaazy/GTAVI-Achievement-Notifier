@@ -12,7 +12,7 @@ Standalone C++17 mod (zero external dependencies) that intercepts real-time achi
 
 | `F7` Overlay — Settings | `F7` Overlay — Achievements (`X / 55`) |
 | :---: | :---: |
-| ![Overlay Settings](docs/previews/overlay-config.png) | ![Overlay Achievements](docs/previews/overlay-lista.png) |
+| ![Overlay Settings](docs/previews/f7-settings.png) | ![Overlay Achievements](docs/previews/f7-achievements.png) |
 
 ---
 
