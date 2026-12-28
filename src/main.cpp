@@ -286,6 +286,7 @@ static int g_testCycle = 0;
 
 // Tracks initial save-load achievement burst so it syncs to JSON silently by default
 static bool g_startupSyncFinished = false;
+static bool g_hadEmptyUnlocksAtBoot = true;
 static DWORD g_firstSyncEventTick = 0;
 static DWORD g_lastSyncEventTick = 0;
 
@@ -925,7 +926,9 @@ static void RecordAchievementCall(const char* rawId, uint32_t percent) {
     DWORD nowTick = GetTickCount();
     bool suppressToastForLoadSync = false;
     if (!g_startupSyncFinished) {
-        if (g_firstSyncEventTick == 0) {
+        if (!g_hadEmptyUnlocksAtBoot) {
+            g_startupSyncFinished = true;
+        } else if (g_firstSyncEventTick == 0) {
             g_firstSyncEventTick = nowTick;
             g_lastSyncEventTick = nowTick;
             suppressToastForLoadSync = !g_cfg.notifyOnLoad;
@@ -2885,7 +2888,8 @@ static void InitPaths() {
     size_t parentSlash = g_exeDir.find_last_of("\\/");
     if (parentSlash != std::string::npos) {
         std::string folderName = g_exeDir.substr(parentSlash + 1);
-        if (_stricmp(folderName.c_str(), "bin") == 0) {
+        if (_stricmp(folderName.c_str(), "bin") == 0 ||
+            _stricmp(folderName.c_str(), "native") == 0) {
             g_parentDir = g_exeDir.substr(0, parentSlash);
         }
     }
@@ -2896,7 +2900,13 @@ static void InitPaths() {
     g_logPath = logsDir + "\\rage9-ach-notifier.log";
     g_iniPath = rootDir + "\\rage9_ach_notifier.ini";
     g_soundsDir = g_exeDir + "\\mods\\sounds";
+    if (!g_parentDir.empty() && GetFileAttributesA(g_soundsDir.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        g_soundsDir = rootDir + "\\mods\\sounds";
+    }
     g_iconsDir = g_exeDir + "\\mods\\icons";
+    if (!g_parentDir.empty() && GetFileAttributesA(g_iconsDir.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        g_iconsDir = rootDir + "\\mods\\icons";
+    }
 
     g_pauseMenu.Init(rootDir);
     LoadConfig();
@@ -2904,6 +2914,7 @@ static void InitPaths() {
     if (!g_parentDir.empty()) {
         LoadExistingUnlocksFromFile(g_parentDir + "\\rage9-achievements-events.json");
     }
+    g_hadEmptyUnlocksAtBoot = g_unlocks.empty() && g_progress.empty();
 }
 
 static DWORD WINAPI HookWorkerThread(LPVOID) {
