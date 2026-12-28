@@ -14,7 +14,8 @@ body:
     attributes:
       label: Mod Version
       options:
-        - v1.2.0 (Local)
+        - v1.3.0 (Local)
+        - v1.2.0
         - v1.1.0
         - v1.0.0
         - Older / Custom build

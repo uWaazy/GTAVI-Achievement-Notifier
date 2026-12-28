@@ -1,4 +1,4 @@
-# GTAVI Achievement Notifier · 1.2.0
+# GTAVI Achievement Notifier · 1.3.0
 
 **Idiomas:** [English](../../README.md) · [Português (BR)](README.pt-BR.md) · **Español**
 
@@ -45,11 +45,13 @@ Tequila comparte la carpeta de mods en modo clásico y nativo. En vodka-continue
 
 ### Menú de pausa
 
-Si usas VISE con Luau y opciones nativas de GameUI, copia `scripts/gtavi_notifier.luau` en la carpeta de scripts de VISE junto a `lib/`. Mantén el nombre del archivo. El adaptador es opcional.
+Para usar **Start → Logros**, coloca la DLL de esta versión en `mods/` y `gtavi_achievements.asi` en `plugins/` del mismo runner. Reinicia el juego. El plugin opcional usa [VISE 1.2.0](https://github.com/letilav0/VISE/tree/v1.2.0) y necesita un espacio libre en la lista principal de pausa. El script Luau por sí solo añade accesos en Opciones.
 
-En **Pausa → Opciones → GTAVI Achievement Notifier**, cambia **Configurar notificaciones** o **Ver logros**. La sección es nativa. Cada interruptor abre la pestaña correspondiente del panel F7. Pulsa Esc para volver.
+La página nativa agrupa los 55 logros por estado. Selecciona uno para ver la descripción, el progreso y el Gamerscore. Si la página no está disponible, el botón abre la lista de F7. Sin VISE, usa F7. El registro y la creación de la página se probaron en una simulación de VISE. Falta verificarlos en el juego.
 
-La sección sigue el idioma del juego en portugués, inglés y español, con inglés como alternativa. El modo Auto de F7 usa el idioma del juego con el adaptador activo y el de Windows en los demás casos. La elección manual tiene prioridad en el panel. F7 funciona independientemente de VISE.
+Para seguir el idioma del juego y añadir accesos en Opciones, copia `scripts/gtavi_notifier.luau` a la carpeta de scripts de VISE junto a `lib/`. Conserva el nombre del archivo. El botón y la lista usan el idioma elegido en F7. En Auto, usan el idioma del juego con el script y el de Windows sin él. Se admiten español, portugués e inglés.
+
+Busca `[GTAVI] Logros (ok)` en `vise.log` en español. Si falta la DLL o está desactualizada, el plugin registra `Waiting for matching notifier DLL`.
 
 ### Cómo usar
 1. *(Opcional)* Si deseas mostrar artes personalizadas en las notificaciones y en la lista, coloca imágenes cuadradas de `1.png` a `55.png` en `mods\icons\` (no incluidas en este repositorio).
@@ -79,4 +81,8 @@ Requiere Visual Studio 2022 / C++ Build Tools (`vcvars64.bat`):
 ```bat
 build.bat
 ```
-Binario generado: `dist\mods\rage9_ach_notifier.dll`.
+
+Archivos generados
+
+- `dist\mods\rage9_ach_notifier.dll`
+- `dist\plugins\gtavi_achievements.asi`

@@ -15,6 +15,8 @@
 #include <deque>
 #include <algorithm>
 #include "pause_menu.h"
+#include "menu_api.h"
+#include <atomic>
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -272,6 +274,8 @@ static Gdiplus::Bitmap* g_iconCache[56]{};
 static bool g_iconTried[56]{};
 static Config g_cfg;
 static PauseMenu g_pauseMenu;
+static std::atomic<LangMode> g_menuLanguage{LangMode::Auto};
+static std::atomic<bool> g_openAchievements{false};
 static std::vector<UnlockRecord> g_unlocks;
 static std::vector<ProgressRecord> g_progress;
 static std::deque<ToastItem> g_toastQueue;
@@ -314,18 +318,18 @@ static const wchar_t* LText(const wchar_t* pt, const wchar_t* en, const wchar_t*
     }
 }
 
-static const char* CatalogName(int id) {
+static const char* CatalogName(int id, LangMode language = EffectiveLang()) {
     if (id < 1 || id > 55 || !kCatalog[id].name) return "";
-    switch (EffectiveLang()) {
+    switch (language) {
         case LangMode::PtBr: return kCatalog[id].namePt ? kCatalog[id].namePt : kCatalog[id].name;
         case LangMode::Es: return kCatalog[id].nameEs ? kCatalog[id].nameEs : kCatalog[id].name;
         default: return kCatalog[id].name;
     }
 }
 
-static const char* CatalogDesc(int id) {
+static const char* CatalogDesc(int id, LangMode language = EffectiveLang()) {
     if (id < 1 || id > 55) return "";
-    switch (EffectiveLang()) {
+    switch (language) {
         case LangMode::PtBr: return kCatalog[id].descPt ? kCatalog[id].descPt : (kCatalog[id].desc ? kCatalog[id].desc : "");
         case LangMode::Es: return kCatalog[id].descEs ? kCatalog[id].descEs : (kCatalog[id].desc ? kCatalog[id].desc : "");
         default: return kCatalog[id].desc ? kCatalog[id].desc : "";
@@ -2671,7 +2675,9 @@ static DWORD WINAPI OverlayThread(LPVOID) {
             }
         }
 
-        const auto request = g_pauseMenu.Poll();
+        auto request = g_pauseMenu.Poll();
+        g_menuLanguage.store(EffectiveLang());
+        if (g_openAchievements.exchange(false)) request = PauseMenu::Action::Achievements;
         if (request != PauseMenu::Action::None && gameFocused && !cfgVisible && g_configHwnd) {
             g_activeTab = request == PauseMenu::Action::Settings ? ConfigTab::Settings : ConfigTab::Achievements;
             g_achScrollY = 0;
@@ -2953,6 +2959,36 @@ static DWORD WINAPI HookWorkerThread(LPVOID) {
 }
 
 } // namespace
+
+extern "C" __declspec(dllexport) int __cdecl GTAVI_ReadCatalogV1(MenuCatalog* out) {
+    const auto language = g_menuLanguage.load();
+    if (!out || language == LangMode::Auto) return static_cast<int>(language);
+    EnterCriticalSection(&g_lock);
+    for (int id = 1; id <= 55; ++id) {
+        auto& item = out->items[id - 1];
+        item = {CatalogName(id, language), CatalogDesc(id, language), 0, kCatalog[id].gamerscore, false};
+        char key[4];
+        std::snprintf(key, sizeof(key), "%d", id);
+        for (const auto& u : g_unlocks) {
+            if (u.id == key || u.name == kCatalog[id].name) {
+                item.unlocked = true;
+                item.percent = 100;
+                break;
+            }
+        }
+        if (!item.unlocked) {
+            for (const auto& p : g_progress) {
+                if (p.id == key) { item.percent = p.percent; break; }
+            }
+        }
+    }
+    LeaveCriticalSection(&g_lock);
+    return static_cast<int>(language);
+}
+
+extern "C" __declspec(dllexport) void __cdecl GTAVI_OpenAchievementsV1() {
+    g_openAchievements.store(true);
+}
 
 BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {

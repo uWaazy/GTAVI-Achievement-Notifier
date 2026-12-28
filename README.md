@@ -1,4 +1,4 @@
-# GTAVI Achievement Notifier · 1.2.0
+# GTAVI Achievement Notifier · 1.3.0
 
 **Languages:** **English** · [Português (BR)](docs/readme/README.pt-BR.md) · [Español](docs/readme/README.es.md)
 
@@ -45,11 +45,13 @@ Tequila uses the same mod folder in classic and native modes. For vodka-continue
 
 ### Pause menu
 
-For VISE with Luau and native GameUI Settings support, copy `scripts/gtavi_notifier.luau` to the VISE scripts folder next to `lib/`. Keep the filename. The adapter is optional.
+For **Start → Achievements**, install the matching DLL in `mods/` and `gtavi_achievements.asi` in `plugins/` under the same runner. Restart the game. This optional plugin targets [VISE 1.2.0](https://github.com/letilav0/VISE/tree/v1.2.0) with a free top-level pause slot. The Luau script alone only adds Settings shortcuts.
 
-Under **Pause → Settings → GTAVI Achievement Notifier**, change either switch to open **Configure notifications** or **View achievements**. The section is native. Both shortcuts open the corresponding F7 panel. Press Esc to return.
+The native page groups the 55 achievements by unlock status. Focus an item to see its description, progress and Gamerscore. If the page API is unavailable the button opens the F7 list. Without VISE, use F7. Native registration and page creation have been tested with a simulated host. In-game verification is pending.
 
-The section follows the game language (Portuguese, English or Spanish, with English as fallback). Auto in F7 uses the game language when the adapter is active and the Windows language otherwise. A manual choice overrides Auto in the panel. F7 works independently of VISE.
+For automatic game language and the extra Settings shortcuts, copy `scripts/gtavi_notifier.luau` into the VISE scripts folder next to `lib/`. Keep the filename. The pause button and list use the F7 language preference. Auto uses the game language with the script, otherwise the Windows language. Supported languages are English, Portuguese and Spanish.
+
+Check `vise.log` for `[GTAVI] Achievements (ok)` in English. If the DLL is missing or outdated, the plugin logs `Waiting for matching notifier DLL`.
 
 ### How to use
 1. *(Optional)* To display custom artwork in notifications and the list, place square `1.png` through `55.png` images in `mods\icons\` (not included in this repository).
@@ -79,4 +81,8 @@ Requires Visual Studio 2022 / C++ Build Tools (`vcvars64.bat`):
 ```bat
 build.bat
 ```
-Output binary: `dist\mods\rage9_ach_notifier.dll`.
+
+Build outputs
+
+- `dist\mods\rage9_ach_notifier.dll`
+- `dist\plugins\gtavi_achievements.asi`

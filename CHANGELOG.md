@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0
+
+### Features
+
+- Open **Achievements** directly from the main pause menu with the optional VISE plugin. The native page groups all 55 achievements by unlock status and shows descriptions, progress and Gamerscore.
+- Use the F7 language preference for the pause button and catalog in English, Brazilian Portuguese or Spanish. If the native page is unavailable, the button opens the F7 achievement list.
+
+### Fixes
+
+- Show new unlock notifications immediately when the notifier loads existing achievement or progress records at startup.
+- Find saved progress, icons and sounds in the runner's root folder when the game runs from a `native` or `bin` subfolder.
+
 ## 1.2.0
 - Added an optional GTAVI Achievement Notifier section in Pause → Settings for VISE hosts that expose native settings rows. Its two switches open the existing settings and achievement panels.
 - The optional adapter follows the game's interface language for Portuguese, English and Spanish. Manual F7 preferences take priority in the overlay.
