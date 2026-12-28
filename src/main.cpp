@@ -14,6 +14,7 @@
 #include <vector>
 #include <deque>
 #include <algorithm>
+#include "pause_menu.h"
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -27,14 +28,9 @@ enum class PlatformStyle : int {
     XboxSeries = 0,
     PlayStation5 = 1,
     Steam = 2,
-    ViceNeon = 3
-};
-
-enum class LangMode : int {
-    Auto = 0,
-    PtBr = 1,
-    En = 2,
-    Es = 3
+    Mare = 3,
+    Mirage = 4,
+    Radio99 = 5
 };
 
 enum class TrophyTier : int {
@@ -253,7 +249,7 @@ struct ToastItem {
 };
 
 struct Config {
-    PlatformStyle style = PlatformStyle::ViceNeon;
+    PlatformStyle style = PlatformStyle::Mare;
     LangMode lang = LangMode::Auto;
     bool playSound = true;
     bool showProgress = true;
@@ -275,6 +271,7 @@ static std::string g_iconsDir;
 static Gdiplus::Bitmap* g_iconCache[56]{};
 static bool g_iconTried[56]{};
 static Config g_cfg;
+static PauseMenu g_pauseMenu;
 static std::vector<UnlockRecord> g_unlocks;
 static std::vector<ProgressRecord> g_progress;
 static std::deque<ToastItem> g_toastQueue;
@@ -301,7 +298,10 @@ static LangMode DetectSystemLang() {
 }
 
 static LangMode EffectiveLang() {
-    if (g_cfg.lang == LangMode::Auto) return DetectSystemLang();
+    if (g_cfg.lang == LangMode::Auto) {
+        const auto game = g_pauseMenu.Language();
+        return game == LangMode::Auto ? DetectSystemLang() : game;
+    }
     return g_cfg.lang;
 }
 
@@ -361,8 +361,8 @@ static void LogLine(const char* msg) {
 
 static void LoadConfig() {
     if (g_iniPath.empty()) return;
-    int s = GetPrivateProfileIntA("Notifier", "Style", static_cast<int>(PlatformStyle::ViceNeon), g_iniPath.c_str());
-    if (s < 0 || s > 3) s = static_cast<int>(PlatformStyle::ViceNeon);
+    int s = GetPrivateProfileIntA("Notifier", "Style", static_cast<int>(PlatformStyle::Mare), g_iniPath.c_str());
+    if (s < 0 || s > 5) s = static_cast<int>(PlatformStyle::Mare);
     g_cfg.style = static_cast<PlatformStyle>(s);
     int l = GetPrivateProfileIntA("Notifier", "Language", 0, g_iniPath.c_str());
     if (l < 0 || l > 3) l = 0;
@@ -497,10 +497,18 @@ static void PlayPlatformUnlockSound(PlatformStyle style, TrophyTier tier, bool i
             if (tier == TrophyTier::Platinum) candidates.push_back(g_soundsDir + "\\ps5_platinum.wav");
             if (tier == TrophyTier::Gold || isRare) candidates.push_back(g_soundsDir + "\\ps5_gold.wav");
             candidates.push_back(g_soundsDir + "\\ps5.wav");
-        } else if (style == PlatformStyle::ViceNeon) {
-            if (tier == TrophyTier::Platinum) candidates.push_back(g_soundsDir + "\\vice_mythic.wav");
-            if (isRare) candidates.push_back(g_soundsDir + "\\vice_rare.wav");
-            candidates.push_back(g_soundsDir + "\\vice.wav");
+        } else if (style == PlatformStyle::Mare) {
+            if (tier == TrophyTier::Platinum) candidates.push_back(g_soundsDir + "\\mare_mythic.wav");
+            if (isRare) candidates.push_back(g_soundsDir + "\\mare_rare.wav");
+            candidates.push_back(g_soundsDir + "\\mare.wav");
+        } else if (style == PlatformStyle::Mirage) {
+            if (tier == TrophyTier::Platinum) candidates.push_back(g_soundsDir + "\\mirage_mythic.wav");
+            if (isRare) candidates.push_back(g_soundsDir + "\\mirage_rare.wav");
+            candidates.push_back(g_soundsDir + "\\mirage.wav");
+        } else if (style == PlatformStyle::Radio99) {
+            if (tier == TrophyTier::Platinum) candidates.push_back(g_soundsDir + "\\radio_mythic.wav");
+            if (isRare) candidates.push_back(g_soundsDir + "\\radio_rare.wav");
+            candidates.push_back(g_soundsDir + "\\radio.wav");
         } else {
             if (isRare) candidates.push_back(g_soundsDir + "\\steam_rare.wav");
             candidates.push_back(g_soundsDir + "\\steam.wav");
@@ -556,23 +564,63 @@ static void PlayPlatformUnlockSound(PlatformStyle style, TrophyTier tier, bool i
                 { 0.04f, 0.78f, 1567.98f, 0.26f, 0.40f }
             };
         }
-    } else if (style == PlatformStyle::ViceNeon) {
+    } else if (style == PlatformStyle::Mare) {
         if (tier == TrophyTier::Platinum || isRare) {
-            totalSec = 1.55f;
+            totalSec = 1.65f;
             notes = {
-                { 0.00f, 0.72f, 554.37f, 0.24f, 0.48f },
-                { 0.07f, 0.76f, 698.46f, 0.25f, 0.50f },
-                { 0.14f, 0.85f, 830.61f, 0.27f, 0.52f },
-                { 0.22f, 1.05f, 1108.73f, 0.29f, 0.56f },
-                { 0.31f, 1.20f, 1318.51f, 0.24f, 0.45f }
+                { 0.00f, 0.72f, 220.00f, 0.24f, 0.25f },
+                { 0.07f, 0.76f, 329.63f, 0.24f, 0.28f },
+                { 0.14f, 0.85f, 493.88f, 0.26f, 0.30f },
+                { 0.22f, 1.05f, 554.37f, 0.28f, 0.34f },
+                { 0.32f, 1.25f, 1108.73f, 0.22f, 0.36f }
             };
         } else {
-            totalSec = 1.18f;
+            totalSec = 1.28f;
             notes = {
-                { 0.00f, 0.55f, 659.25f, 0.26f, 0.46f },
-                { 0.08f, 0.65f, 830.61f, 0.28f, 0.48f },
-                { 0.17f, 0.88f, 987.77f, 0.28f, 0.50f },
-                { 0.26f, 0.92f, 1318.51f, 0.24f, 0.42f }
+                { 0.00f, 0.58f, 220.00f, 0.25f, 0.24f },
+                { 0.07f, 0.65f, 329.63f, 0.26f, 0.26f },
+                { 0.14f, 0.85f, 493.88f, 0.26f, 0.28f },
+                { 0.22f, 0.96f, 554.37f, 0.24f, 0.30f }
+            };
+        }
+    } else if (style == PlatformStyle::Mirage) {
+        if (tier == TrophyTier::Platinum || isRare) {
+            totalSec = 1.75f;
+            notes = {
+                { 0.00f, 0.68f, 523.25f, 0.22f, 0.52f },
+                { 0.05f, 0.76f, 783.99f, 0.24f, 0.54f },
+                { 0.10f, 0.88f, 987.77f, 0.26f, 0.56f },
+                { 0.16f, 1.05f, 1174.66f, 0.28f, 0.58f },
+                { 0.25f, 1.35f, 1567.98f, 0.22f, 0.50f }
+            };
+        } else {
+            totalSec = 1.35f;
+            notes = {
+                { 0.00f, 0.58f, 523.25f, 0.24f, 0.48f },
+                { 0.05f, 0.68f, 783.99f, 0.25f, 0.50f },
+                { 0.10f, 0.88f, 987.77f, 0.26f, 0.52f },
+                { 0.16f, 1.05f, 1174.66f, 0.24f, 0.46f }
+            };
+        }
+    } else if (style == PlatformStyle::Radio99) {
+        if (tier == TrophyTier::Platinum || isRare) {
+            totalSec = 1.38f;
+            notes = {
+                { 0.00f, 0.06f, 1950.0f, 0.16f, 0.15f },
+                { 0.04f, 0.06f, 1480.0f, 0.14f, 0.15f },
+                { 0.08f, 0.52f, 523.25f, 0.25f, 0.44f },
+                { 0.15f, 0.64f, 659.25f, 0.26f, 0.46f },
+                { 0.22f, 0.82f, 783.99f, 0.28f, 0.48f },
+                { 0.30f, 0.96f, 1046.50f, 0.24f, 0.42f }
+            };
+        } else {
+            totalSec = 1.12f;
+            notes = {
+                { 0.00f, 0.05f, 1950.0f, 0.15f, 0.15f },
+                { 0.04f, 0.05f, 1480.0f, 0.13f, 0.15f },
+                { 0.07f, 0.48f, 523.25f, 0.24f, 0.40f },
+                { 0.14f, 0.58f, 440.00f, 0.24f, 0.42f },
+                { 0.21f, 0.72f, 349.23f, 0.24f, 0.42f }
             };
         }
     } else {
@@ -1098,8 +1146,11 @@ static void SyncOverlayOwners(HWND game) {
 
 static void RenderToastFrame(HWND hwnd, const ToastItem& item, PlatformStyle style, float alpha, float enterT, float exitT) {
     using namespace Gdiplus;
-    const int W = 440;
-    const int H = 96;
+    int W = 440;
+    int H = 96;
+    if (style == PlatformStyle::Mare) { W = 540; H = 122; }
+    else if (style == PlatformStyle::Mirage) { W = 536; H = 172; }
+    else if (style == PlatformStyle::Radio99) { W = 510; H = 114; }
     float eIn = EaseOutCubic(enterT);
     float eOut = EaseOutCubic(exitT);
     Bitmap* artBmp = GetAchievementIcon(item.numericId);
@@ -1294,7 +1345,7 @@ static void RenderToastFrame(HWND hwnd, const ToastItem& item, PlatformStyle sty
             // PlayStation 5 (2026): compact dark card top-right, real trophy art left, [mini trophy + title] top, "Trophy earned!" + counter bottom, PS badge right
             GraphicsPath card;
             AddRoundedRect(card, 6.0f, 10.0f, W - 12.0f, 76.0f, 12.0f);
-            LinearGradientBrush bg(PointF(6, 10), PointF(W - 6, 86), Color(246, 30, 33, 40), Color(250, 20, 22, 28));
+            LinearGradientBrush bg(PointF(6, 10), PointF(W - 6.0f, 86), Color(246, 30, 33, 40), Color(250, 20, 22, 28));
             g.FillPath(&bg, &card);
 
             Color tierCol(255, 214, 154, 102);
@@ -1369,98 +1420,246 @@ static void RenderToastFrame(HWND hwnd, const ToastItem& item, PlatformStyle sty
             g.FillPath(&cntBg, &cntBox);
             SolidBrush cntFg(item.isProgress ? Color(255, 147, 197, 253) : Color(255, 232, 238, 248));
             g.DrawString(counterBuf, -1, &fBadge, RectF(W - 64.0f, 35.0f, 46.0f, 24.0f), &sfCenter, &cntFg);
-        } else if (style == PlatformStyle::ViceNeon) {
-            Color pinkCol(255, 255, 92, 168);
-            Color purpleCol(255, 168, 85, 247);
-            Color cyanCol(255, 34, 211, 238);
-            Color goldCol(255, 250, 204, 21);
-            Color accentCol = item.isMythic ? goldCol : (item.isRare ? cyanCol : pinkCol);
+        } else if (style == PlatformStyle::Mare) {
+            // GTAVI Mare: tilted polaroid left, Georgia italic title, sunset disc + palm right, tide bar bottom
+            Color hotCol = item.isMythic ? Color(255, 166, 238, 255) : (item.isRare ? Color(255, 255, 212, 138) : Color(255, 255, 169, 151));
+            Color coldCol = item.isMythic ? Color(255, 188, 172, 255) : (item.isRare ? Color(255, 255, 144, 108) : Color(255, 253, 128, 180));
+            Color blueCol = item.isMythic ? Color(255, 91, 182, 218) : (item.isRare ? Color(255, 240, 100, 171) : Color(255, 152, 139, 250));
 
             GraphicsPath card;
-            AddRoundedRect(card, 6.0f, 8.0f, W - 12.0f, 80.0f, 11.0f);
-            LinearGradientBrush bg(PointF(6.0f, 8.0f), PointF(W - 6.0f, 88.0f),
-                Color(246, 22, 16, 34), Color(250, 40, 20, 54));
+            REAL rr = 11.0f;
+            REAL tr = 48.0f;
+            card.AddArc(4.0f, 4.0f, rr * 2, rr * 2, 180.0f, 90.0f);
+            card.AddArc(W - 4.0f - tr * 2, 4.0f, tr * 2, tr * 2, 270.0f, 90.0f);
+            card.AddArc(W - 4.0f - rr * 2, H - 4.0f - rr * 2, rr * 2, rr * 2, 0.0f, 90.0f);
+            card.AddArc(4.0f, H - 4.0f - rr * 2, rr * 2, rr * 2, 90.0f, 90.0f);
+            card.CloseFigure();
+
+            LinearGradientBrush bg(PointF(4.0f, 4.0f), PointF(static_cast<REAL>(W - 4), static_cast<REAL>(H - 4)),
+                Color(247, 22, 19, 43), Color(240, 73, 35, 67));
             g.FillPath(&bg, &card);
 
-            LinearGradientBrush topBar(PointF(18.0f, 8.0f), PointF(W - 18.0f, 8.0f),
-                item.isMythic ? goldCol : pinkCol,
-                item.isRare ? cyanCol : purpleCol);
-            g.FillRectangle(&topBar, 18.0f, 8.0f, W - 36.0f, 3.0f);
+            Region clipRgn(&card);
+            GraphicsState st = g.Save();
+            g.SetClip(&clipRgn);
 
-            if (enterT < 1.0f) {
-                float sweepX = 18.0f + (W - 96.0f) * eIn;
-                LinearGradientBrush sweepBr(PointF(sweepX, 8.0f), PointF(sweepX + 64.0f, 8.0f),
-                    Color(0, 255, 255, 255), Color(static_cast<BYTE>((1.0f - enterT) * 230.0f), 255, 255, 255));
-                g.FillRectangle(&sweepBr, sweepX, 8.0f, 64.0f, 3.5f);
+            // Sunset disc on right
+            REAL sunX = static_cast<REAL>(W - 102);
+            REAL sunY = 18.0f + (1.0f - eIn) * 40.0f;
+            LinearGradientBrush sunBr(PointF(sunX, sunY), PointF(sunX, sunY + 86.0f),
+                item.isMythic ? Color(235, 166, 238, 255) : Color(235, 255, 203, 136),
+                item.isMythic ? Color(235, 91, 182, 218) : Color(235, 216, 95, 155));
+            g.FillEllipse(&sunBr, sunX, sunY, 86.0f, 86.0f);
+            SolidBrush cutBr(Color(240, 56, 27, 54));
+            for (int sl = 0; sl < 5; ++sl) {
+                g.FillRectangle(&cutBr, sunX - 2.0f, sunY + 46.0f + sl * 8.5f, 90.0f, 1.5f + sl * 0.6f);
             }
+            // Stylized palm silhouette
+            Pen palmTrunk(Color(240, 36, 22, 48), 3.2f);
+            g.DrawBezier(&palmTrunk, sunX + 54.0f, sunY + 88.0f, sunX + 52.0f, sunY + 62.0f, sunX + 58.0f, sunY + 42.0f, sunX + 66.0f, sunY + 26.0f);
+            Pen palmLeaf(Color(240, 36, 22, 48), 2.2f);
+            g.DrawArc(&palmLeaf, sunX + 38.0f, sunY + 18.0f, 28.0f, 18.0f, 185.0f, 120.0f);
+            g.DrawArc(&palmLeaf, sunX + 62.0f, sunY + 18.0f, 26.0f, 18.0f, 235.0f, 120.0f);
+            g.DrawArc(&palmLeaf, sunX + 44.0f, sunY + 26.0f, 24.0f, 18.0f, 165.0f, 110.0f);
+            g.DrawArc(&palmLeaf, sunX + 60.0f, sunY + 26.0f, 24.0f, 18.0f, 255.0f, 110.0f);
 
-            Pen border(Color(150, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), item.isRare ? 1.6f : 1.2f);
-            g.DrawPath(&border, &card);
+            // Bottom tide bar
+            REAL tideW = (W - 8.0f) * (item.isProgress ? progFrac : eIn);
+            LinearGradientBrush tideBr(PointF(4.0f, 0.0f), PointF(static_cast<REAL>(W - 4), 0.0f), blueCol, hotCol);
+            g.FillRectangle(&tideBr, 4.0f, static_cast<REAL>(H - 8), std::max(8.0f, tideW), 4.0f);
+            g.Restore(st);
 
+            Pen topEdge(Color(48, 255, 222, 233), 1.0f);
+            g.DrawPath(&topEdge, &card);
+
+            // Tilted polaroid photo on left
+            GraphicsState pSt = g.Save();
+            g.TranslateTransform(58.0f, 60.0f);
+            g.RotateTransform(-5.0f - (1.0f - eIn) * 10.0f);
+            SolidBrush polShadow(Color(145, 16, 7, 32));
+            g.FillRectangle(&polShadow, -41.0f, -43.0f, 84.0f, 90.0f);
+            SolidBrush polFrame(Color(255, 255, 241, 219));
+            g.FillRectangle(&polFrame, -42.0f, -45.0f, 84.0f, 90.0f);
             if (artBmp) {
-                DrawIconImage(g, artBmp, 18.0f, 20.0f, 56.0f, 56.0f, 9.0f, false, 1.0f);
+                DrawIconImage(g, artBmp, -38.0f, -41.0f, 76.0f, 76.0f, 0.0f, false, 1.0f);
             } else {
-                GraphicsPath iconBox;
-                AddRoundedRect(iconBox, 18.0f, 20.0f, 56.0f, 56.0f, 9.0f);
-                LinearGradientBrush iconBg(PointF(18.0f, 20.0f), PointF(74.0f, 76.0f),
-                    Color(255, 62, 24, 78), Color(255, 32, 18, 52));
-                g.FillPath(&iconBg, &iconBox);
-                PointF star[8] = {
-                    PointF(46.0f, 32.0f), PointF(50.5f, 43.5f),
-                    PointF(62.0f, 48.0f), PointF(50.5f, 52.5f),
-                    PointF(46.0f, 64.0f), PointF(41.5f, 52.5f),
-                    PointF(30.0f, 48.0f), PointF(41.5f, 43.5f)
-                };
-                SolidBrush starBr(accentCol);
-                g.FillPolygon(&starBr, star, 8);
+                LinearGradientBrush phBg(PointF(-38, -41), PointF(38, 35), Color(255, 72, 32, 92), Color(255, 36, 18, 56));
+                g.FillRectangle(&phBg, -38.0f, -41.0f, 76.0f, 76.0f);
+                SolidBrush phStar(hotCol);
+                g.FillEllipse(&phStar, -16.0f, -19.0f, 32.0f, 32.0f);
             }
-            GraphicsPath artRimP;
-            AddRoundedRect(artRimP, 18.0f, 20.0f, 56.0f, 56.0f, 9.0f);
-            Pen artRim(Color(190, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), 1.6f);
-            g.DrawPath(&artRim, &artRimP);
+            g.Restore(pSt);
 
-            SolidBrush accentBr(accentCol);
-            SolidBrush whiteBr(Color(255, 252, 248, 255));
-            SolidBrush subBr(Color(255, 198, 186, 218));
+            FontFamily georgiaFam(L"Georgia");
+            Font fMareTitle(&georgiaFam, 24.0f, FontStyleBoldItalic, UnitPixel);
+            Font fMareKick(&fontFam, 10.5f, FontStyleBold, UnitPixel);
+            Font fMareDesc(&fontFam, 13.0f, FontStyleRegular, UnitPixel);
+
+            SolidBrush hotBr(hotCol);
+            SolidBrush textBr(Color(255, 255, 240, 223));
+            SolidBrush descBr(Color(255, 229, 207, 219));
+
             const wchar_t* hdr = item.isProgress
-                ? LText(L"PROGRESSO DA CONQUISTA", L"ACHIEVEMENT PROGRESS", L"PROGRESO DEL LOGRO")
+                ? LText(L"PROGRESSO", L"PROGRESS", L"PROGRESO")
                 : (item.isMythic
-                    ? LText(L"CONQUISTA M\u00CDTICA • 100%", L"MYTHIC ACHIEVEMENT • 100%", L"LOGRO M\u00CDTICO • 100%")
+                    ? LText(L"CONQUISTA M\u00CDTICA", L"MYTHIC ACHIEVEMENT", L"LOGRO M\u00CDTICO")
                     : (item.isRare
                         ? LText(L"CONQUISTA RARA", L"RARE ACHIEVEMENT", L"LOGRO RARO")
                         : LText(L"CONQUISTA DESBLOQUEADA", L"ACHIEVEMENT UNLOCKED", L"LOGRO DESBLOQUEADO")));
-            g.DrawString(hdr, -1, &fHeaderBold, RectF(86.0f, 18.0f, 258.0f, 16.0f), &sfLeft, &accentBr);
+            g.DrawString(hdr, -1, &fMareKick, RectF(116.0f, 22.0f, W - 210.0f, 16.0f), &sfLeft, &hotBr);
+            g.DrawString(titleW.c_str(), -1, &fMareTitle, RectF(116.0f, 40.0f, W - 210.0f, 32.0f), &sfLeft, &textBr);
+            g.DrawString(item.isProgress ? counterBuf : subW.c_str(), -1, &fMareDesc, RectF(116.0f, 76.0f, W - 210.0f, 20.0f), &sfLeft, &descBr);
+        } else if (style == PlatformStyle::Mirage) {
+            // GTAVI Mirage: Art-Deco stepped frame, golden sunburst fan rays, centered portrait & uppercase Georgia title
+            Color hotCol = item.isMythic ? Color(255, 166, 238, 255) : (item.isRare ? Color(255, 255, 212, 138) : Color(255, 255, 215, 151));
+            Color edgeCol = item.isMythic ? Color(255, 166, 238, 255) : Color(255, 232, 185, 130);
 
-            GraphicsPath cntBox;
-            AddRoundedRect(cntBox, W - 70.0f, 16.0f, 52.0f, 20.0f, 10.0f);
-            SolidBrush cntBg(Color(45, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()));
-            g.FillPath(&cntBg, &cntBox);
-            Pen cntEdge(Color(135, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), 1.0f);
-            g.DrawPath(&cntEdge, &cntBox);
-            g.DrawString(counterBuf, -1, &fBadge, RectF(W - 70.0f, 16.0f, 52.0f, 20.0f), &sfCenter, &whiteBr);
-
-            g.DrawString(titleW.c_str(), -1, &fTitle, RectF(86.0f, 36.0f, W - 104.0f, 22.0f), &sfLeft, &whiteBr);
-            if (item.isProgress) {
-                float barX = 86.0f;
-                float barW = W - 106.0f;
-                GraphicsPath barBgP;
-                AddRoundedRect(barBgP, barX, 65.0f, barW, 6.0f, 3.0f);
-                SolidBrush barBg(Color(55, 255, 255, 255));
-                g.FillPath(&barBg, &barBgP);
-                float fillW = std::max(6.0f, barW * progFrac);
-                GraphicsPath barFgP;
-                AddRoundedRect(barFgP, barX, 65.0f, fillW, 6.0f, 3.0f);
-                LinearGradientBrush barFg(PointF(barX, 65.0f), PointF(barX + fillW, 65.0f), pinkCol, purpleCol);
-                g.FillPath(&barFg, &barFgP);
-            } else {
-                g.DrawString(subW.c_str(), -1, &fSub, RectF(86.0f, 59.0f, W - 104.0f, 18.0f), &sfLeft, &subBr);
+            // Sunburst fan rays behind upper notch
+            float fanSpread = eIn;
+            Pen fanPen(Color(static_cast<BYTE>(145 * fanSpread), edgeCol.GetR(), edgeCol.GetG(), edgeCol.GetB()), item.isRare ? 2.2f : 1.3f);
+            for (int r = 1; r <= 11; ++r) {
+                double ang = (r * 3.14159265) / 12.0;
+                float rx = 268.0f + static_cast<float>(std::cos(ang)) * 108.0f * fanSpread;
+                float ry = 62.0f - static_cast<float>(std::sin(ang)) * 56.0f * fanSpread;
+                g.DrawLine(&fanPen, 268.0f, 68.0f, rx, ry);
             }
+
+            PointF fullPoly[24] = {
+                PointF(5, 81), PointF(17, 81), PointF(17, 68), PointF(33, 68),
+                PointF(33, 55), PointF(197, 55), PointF(213, 39), PointF(323, 39),
+                PointF(339, 55), PointF(503, 55), PointF(503, 68), PointF(519, 68),
+                PointF(519, 81), PointF(531, 81), PointF(531, 144), PointF(519, 144),
+                PointF(519, 156), PointF(503, 156), PointF(503, 166), PointF(33, 166),
+                PointF(33, 156), PointF(17, 156), PointF(17, 144), PointF(5, 144)
+            };
+            GraphicsPath decoPath;
+            decoPath.AddPolygon(fullPoly, 24);
+            SolidBrush decoFill(Color(246, 32, 23, 42));
+            g.FillPath(&decoFill, &decoPath);
+            Pen decoPen(edgeCol, 1.5f);
+            g.DrawPath(&decoPen, &decoPath);
+
+            Pen innerPen(Color(165, edgeCol.GetR(), edgeCol.GetG(), edgeCol.GetB()), 1.0f);
+            g.DrawLine(&innerPen, 53.0f, 83.0f, 140.0f, 83.0f);
+            g.DrawLine(&innerPen, 69.0f, 88.0f, 140.0f, 88.0f);
+            g.DrawLine(&innerPen, 396.0f, 83.0f, 483.0f, 83.0f);
+            g.DrawLine(&innerPen, 396.0f, 88.0f, 467.0f, 88.0f);
+
+            // Centered framed portrait
+            SolidBrush portBg(Color(255, 41, 22, 51));
+            g.FillRectangle(&portBg, 234.0f, 6.0f, 68.0f, 68.0f);
+            Pen portOut(Color(210, 206, 143, 109), 1.0f);
+            g.DrawRectangle(&portOut, 231.0f, 3.0f, 74.0f, 74.0f);
+            Pen portIn(edgeCol, 1.2f);
+            g.DrawRectangle(&portIn, 234.0f, 6.0f, 68.0f, 68.0f);
+            if (artBmp) {
+                DrawIconImage(g, artBmp, 238.0f, 10.0f, 60.0f, 60.0f, 0.0f, false, 1.0f);
+            } else {
+                SolidBrush pStar(hotCol);
+                g.FillEllipse(&pStar, 252.0f, 24.0f, 32.0f, 32.0f);
+            }
+
+            FontFamily georgiaFam(L"Georgia");
+            Font fMirTitle(&georgiaFam, 21.0f, FontStyleRegular, UnitPixel);
+            Font fMirKick(&fontFam, 10.0f, FontStyleBold, UnitPixel);
+            Font fMirDesc(&fontFam, 12.5f, FontStyleRegular, UnitPixel);
+            StringFormat sfMid;
+            sfMid.SetAlignment(StringAlignmentCenter);
+            sfMid.SetTrimming(StringTrimmingEllipsisCharacter);
+            sfMid.SetFormatFlags(StringFormatFlagsNoWrap);
+
+            SolidBrush kickBr(hotCol);
+            SolidBrush titleBr(Color(255, 255, 240, 216));
+            SolidBrush descBr(Color(255, 230, 182, 190));
+
+            const wchar_t* hdr = item.isProgress
+                ? LText(L"PROGRESSO DO LOGRO", L"ACHIEVEMENT PROGRESS", L"PROGRESO DEL LOGRO")
+                : (item.isMythic ? LText(L"M\u00CDTICA • 100%", L"MYTHIC • 100%", L"M\u00CDTICO • 100%")
+                : (item.isRare ? LText(L"CONQUISTA RARA", L"RARE ACHIEVEMENT", L"LOGRO RARO")
+                : LText(L"CONQUISTA DESBLOQUEADA", L"ACHIEVEMENT UNLOCKED", L"LOGRO DESBLOQUEADO")));
+            g.DrawString(hdr, -1, &fMirKick, RectF(50.0f, 80.0f, W - 100.0f, 16.0f), &sfMid, &kickBr);
+            g.DrawString(titleW.c_str(), -1, &fMirTitle, RectF(46.0f, 99.0f, W - 92.0f, 28.0f), &sfMid, &titleBr);
+            g.DrawString(item.isProgress ? counterBuf : subW.c_str(), -1, &fMirDesc, RectF(46.0f, 131.0f, W - 92.0f, 20.0f), &sfMid, &descBr);
+        } else if (style == PlatformStyle::Radio99) {
+            // GTAVI Radio 99: chamfered dark navy card, left gradient signal block + EQ bars, VI FM kicker, right art, dial ticks
+            Color hotCol = item.isMythic ? Color(255, 166, 238, 255) : (item.isRare ? Color(255, 255, 212, 138) : Color(255, 255, 169, 151));
+            Color coldCol = item.isMythic ? Color(255, 188, 172, 255) : (item.isRare ? Color(255, 255, 144, 108) : Color(255, 253, 128, 180));
+            Color blueCol = item.isMythic ? Color(255, 91, 182, 218) : (item.isRare ? Color(255, 240, 100, 171) : Color(255, 152, 139, 250));
+
+            PointF radPoly[5] = {
+                PointF(4, 4), PointF(static_cast<REAL>(W - 4), 4),
+                PointF(static_cast<REAL>(W - 4), static_cast<REAL>(H - 22)),
+                PointF(static_cast<REAL>(W - 22), static_cast<REAL>(H - 4)),
+                PointF(4, static_cast<REAL>(H - 4))
+            };
+            GraphicsPath card;
+            card.AddPolygon(radPoly, 5);
+            LinearGradientBrush bg(PointF(4, 4), PointF(static_cast<REAL>(W - 4), static_cast<REAL>(H - 4)),
+                Color(246, 26, 34, 69), Color(242, 13, 23, 40));
+            g.FillPath(&bg, &card);
+
+            Region clipRgn(&card);
+            GraphicsState st = g.Save();
+            g.SetClip(&clipRgn);
+
+            // Left signal block
+            LinearGradientBrush sigBr(PointF(4, 4), PointF(98, static_cast<REAL>(H - 4)), hotCol, blueCol);
+            g.FillRectangle(&sigBr, 4.0f, 4.0f, 94.0f, static_cast<REAL>(H - 8));
+
+            Font fBrand(&fontFam, 22.0f, FontStyleBoldItalic, UnitPixel);
+            SolidBrush sigDark(Color(255, 20, 23, 49));
+            g.DrawString(L"VI", -1, &fBrand, RectF(4.0f, 22.0f, 94.0f, 28.0f), &sfCenter, &sigDark);
+
+            // Equalizer bars
+            const int eqH[11] = { 4, 12, 19, 11, 7, 15, 9, 5, 16, 10, 4 };
+            for (int b = 0; b < 11; ++b) {
+                float mod = 0.65f + 0.45f * std::sin(enterT * 9.0f + b * 1.4f);
+                float bh = std::max(3.0f, static_cast<float>(eqH[b]) * mod);
+                g.FillRectangle(&sigDark, 24.0f + b * 5.0f, 70.0f - bh * 0.5f, 3.0f, bh);
+            }
+            g.Restore(st);
+
+            // Right achievement art
+            if (artBmp) {
+                DrawIconImage(g, artBmp, static_cast<REAL>(W - 92), 18.0f, 76.0f, 76.0f, 4.0f, false, 1.0f);
+            } else {
+                SolidBrush rArtBg(Color(255, 36, 44, 82));
+                g.FillRectangle(&rArtBg, static_cast<REAL>(W - 92), 18.0f, 76.0f, 76.0f);
+                SolidBrush rStar(hotCol);
+                g.FillEllipse(&rStar, static_cast<REAL>(W - 68), 42.0f, 28.0f, 28.0f);
+            }
+
+            Font fRadTitle(&fontFam, 21.0f, FontStyleBoldItalic, UnitPixel);
+            Font fRadKick(&fontFam, 11.0f, FontStyleBold, UnitPixel);
+            Font fRadDesc(&fontFam, 13.0f, FontStyleRegular, UnitPixel);
+            SolidBrush kickBr(Color(255, 177, 218, 250));
+            SolidBrush whiteBr(Color(255, 242, 246, 255));
+            SolidBrush descBr(Color(255, 198, 199, 218));
+
+            const wchar_t* hdr = item.isProgress
+                ? LText(L"VI FM / PROGRESSO", L"VI FM / PROGRESS", L"VI FM / PROGRESO")
+                : (item.isMythic ? LText(L"VI FM / M\u00CDTICA", L"VI FM / MYTHIC", L"VI FM / M\u00CDTICO")
+                : (item.isRare ? LText(L"VI FM / RARA", L"VI FM / RARE", L"VI FM / RARA")
+                : LText(L"VI FM / DESBLOQUEADA", L"VI FM / UNLOCKED", L"VI FM / DESBLOQUEADO")));
+            g.DrawString(hdr, -1, &fRadKick, RectF(112.0f, 16.0f, W - 216.0f, 16.0f), &sfLeft, &kickBr);
+            g.DrawString(titleW.c_str(), -1, &fRadTitle, RectF(112.0f, 34.0f, W - 216.0f, 28.0f), &sfLeft, &whiteBr);
+            g.DrawString(item.isProgress ? counterBuf : subW.c_str(), -1, &fRadDesc, RectF(112.0f, 66.0f, W - 216.0f, 18.0f), &sfLeft, &descBr);
+
+            // Dial ticks & tuning needle
+            Pen tickPen(Color(120, 160, 169, 195), 1.0f);
+            for (int tx = 112; tx <= W - 108; tx += 7) {
+                g.DrawLine(&tickPen, static_cast<REAL>(tx), static_cast<REAL>(H - 16), static_cast<REAL>(tx), static_cast<REAL>(H - 10));
+            }
+            float needleRatio = item.isProgress ? progFrac : (item.isMythic ? 0.96f : (item.isRare ? 0.86f : 0.72f));
+            float nx = 112.0f + (W - 220.0f) * needleRatio * eIn;
+            SolidBrush needleBr(coldCol);
+            g.FillRectangle(&needleBr, nx, static_cast<REAL>(H - 20), 3.0f, 10.0f);
         } else {
             // Steam (2026): crisp dark card bottom-right, real 56x56 art with radiant golden showcase glow on rare achievements
             Color accent = item.isRare ? Color(255, 245, 197, 66) : Color(255, 102, 192, 244);
             GraphicsPath card;
             AddRoundedRect(card, 6.0f, 8.0f, W - 12.0f, 80.0f, 5.0f);
-            LinearGradientBrush bg(PointF(6, 8), PointF(W - 6, 88),
+            LinearGradientBrush bg(PointF(6, 8), PointF(W - 6.0f, 88),
                 item.isRare ? Color(250, 40, 35, 24) : Color(250, 32, 46, 64),
                 Color(252, 20, 27, 38));
             g.FillPath(&bg, &card);
@@ -1530,9 +1729,15 @@ static void RenderToastFrame(HWND hwnd, const ToastItem& item, PlatformStyle sty
     } else if (style == PlatformStyle::PlayStation5) {
         x = grc.right - W - 28 + static_cast<int>((1.0f - eIn) * 64.0f + eOut * 56.0f);
         y = grc.top + 28;
-    } else if (style == PlatformStyle::ViceNeon) {
+    } else if (style == PlatformStyle::Mare) {
         x = grc.left + (gw - W) / 2;
-        y = grc.top + 28 - static_cast<int>((1.0f - eIn) * 38.0f + eOut * 32.0f);
+        y = grc.top + 26 - static_cast<int>((1.0f - eIn) * 44.0f + eOut * 28.0f);
+    } else if (style == PlatformStyle::Mirage) {
+        x = grc.left + (gw - W) / 2;
+        y = grc.top + 22 + static_cast<int>((1.0f - eIn) * 30.0f + eOut * 24.0f);
+    } else if (style == PlatformStyle::Radio99) {
+        x = grc.left + 28 - static_cast<int>((1.0f - eIn) * 90.0f + eOut * 70.0f);
+        y = grc.bottom - H - 28;
     } else if (style == PlatformStyle::Steam) {
         x = grc.right - W - 24;
         y = grc.bottom - H - 28 + static_cast<int>((1.0f - eIn) * 52.0f + eOut * 48.0f);
@@ -1575,8 +1780,10 @@ enum UiActionId : int {
     UI_FILTER_UNLOCKED = 13,
     UI_FILTER_PROGRESS = 14,
     UI_FILTER_LOCKED = 15,
-    UI_STYLE_VICE = 16,
-    UI_REBIND_KEY = 17
+    UI_STYLE_MARE = 16,
+    UI_REBIND_KEY = 17,
+    UI_STYLE_MIRAGE = 18,
+    UI_STYLE_RADIO = 19
 };
 
 enum class ConfigTab : int {
@@ -1622,7 +1829,7 @@ static std::wstring FormatShortTimestamp(const std::string& iso) {
 static void ResizeConfigWindowForTab(HWND hwnd) {
     if (!hwnd) return;
     int cw = (g_activeTab == ConfigTab::Achievements) ? 640 : 440;
-    int ch = (g_activeTab == ConfigTab::Achievements) ? 544 : 522;
+    int ch = (g_activeTab == ConfigTab::Achievements) ? 544 : 562;
     RECT grc = GetGameRect();
     int gw = grc.right - grc.left;
     int gh = grc.bottom - grc.top;
@@ -1702,7 +1909,7 @@ static void DrawConfigOverlay(HWND hwnd) {
         sfRight.SetFormatFlags(StringFormatFlagsNoWrap);
 
         g.DrawString(LText(L"CONQUISTAS", L"ACHIEVEMENTS", L"LOGROS"), -1, &fLogo, RectF(22.0f, 14.0f, 260.0f, 24.0f), &sfLeft, &whiteBr);
-        g.DrawString(L"OVERLAY", -1, &fSection, RectF(22.0f, 38.0f, 160.0f, 14.0f), &sfLeft, &pinkBr);
+        g.DrawString(L"GTAVI ACHIEVEMENT NOTIFIER", -1, &fSection, RectF(22.0f, 38.0f, 300.0f, 14.0f), &sfLeft, &pinkBr);
 
         addRect(UI_BTN_CLOSE, W - 44, 16, 28, 28);
         GraphicsPath closeP;
@@ -1793,15 +2000,18 @@ static void DrawConfigOverlay(HWND hwnd) {
             g.DrawString(LText(L"ESTILO DA NOTIFICA\u00C7\u00C3O", L"NOTIFICATION STYLE", L"ESTILO DE NOTIFICACI\u00D3N"),
                 -1, &fSection, RectF(22.0f, 110.0f, W - 44.0f, 18.0f), &sfLeft, &mutedBr);
 
-            const wchar_t* tabLabels[4] = { L"VICE NEON", L"XBOX", L"PS5", L"STEAM" };
-            const int tabIds[4] = { UI_STYLE_VICE, UI_STYLE_XBOX, UI_STYLE_PS5, UI_STYLE_STEAM };
-            const PlatformStyle tabStyles[4] = {
-                PlatformStyle::ViceNeon, PlatformStyle::XboxSeries, PlatformStyle::PlayStation5, PlatformStyle::Steam
+            const wchar_t* tabLabels[6] = { L"MAR\u00C9", L"MIRAGE", L"RADIO 99", L"XBOX SERIES", L"PS5", L"STEAM" };
+            const int tabIds[6] = { UI_STYLE_MARE, UI_STYLE_MIRAGE, UI_STYLE_RADIO, UI_STYLE_XBOX, UI_STYLE_PS5, UI_STYLE_STEAM };
+            const PlatformStyle tabStyles[6] = {
+                PlatformStyle::Mare, PlatformStyle::Mirage, PlatformStyle::Radio99,
+                PlatformStyle::XboxSeries, PlatformStyle::PlayStation5, PlatformStyle::Steam
             };
-            int tabW = (W - 44 - 18) / 4;
-            for (int i = 0; i < 4; ++i) {
-                int tx = 22 + i * (tabW + 6);
-                int ty = 134;
+            int tabW = (W - 44 - 12) / 3;
+            for (int i = 0; i < 6; ++i) {
+                int col = i % 3;
+                int row = i / 3;
+                int tx = 22 + col * (tabW + 6);
+                int ty = 134 + row * 40;
                 int th = 34;
                 addRect(tabIds[i], tx, ty, tabW, th);
                 bool active = (g_cfg.style == tabStyles[i]);
@@ -1825,7 +2035,7 @@ static void DrawConfigOverlay(HWND hwnd) {
             }
 
             // Row 1: Language cycle
-            int r1y = 184;
+            int r1y = 224;
             addRect(UI_CYCLE_LANG, 22, r1y, W - 44, 38);
             GraphicsPath r1p;
             AddRoundedRect(r1p, 22.0f, static_cast<REAL>(r1y), W - 44.0f, 38.0f, 6.0f);
@@ -1841,7 +2051,7 @@ static void DrawConfigOverlay(HWND hwnd) {
             g.DrawString(langLabel, -1, &fRowBold, RectF(W - 210.0f, static_cast<REAL>(r1y), 176.0f, 38.0f), &sfRight, &pinkBr);
 
             // Row 2: Sound switch
-            int r2y = 230;
+            int r2y = 270;
             addRect(UI_TOGGLE_SOUND, 22, r2y, W - 44, 38);
             GraphicsPath r2p;
             AddRoundedRect(r2p, 22.0f, static_cast<REAL>(r2y), W - 44.0f, 38.0f, 6.0f);
@@ -1863,7 +2073,7 @@ static void DrawConfigOverlay(HWND hwnd) {
             g.FillEllipse(&knobBr, g_cfg.playSound ? (W - 52.0f) : (W - 72.0f), static_cast<REAL>(r2y + 11), 16.0f, 16.0f);
 
             // Row 3: Real-time progress switch
-            int r3y = 276;
+            int r3y = 316;
             addRect(UI_TOGGLE_PROGRESS, 22, r3y, W - 44, 38);
             GraphicsPath r3p;
             AddRoundedRect(r3p, 22.0f, static_cast<REAL>(r3y), W - 44.0f, 38.0f, 6.0f);
@@ -1884,7 +2094,7 @@ static void DrawConfigOverlay(HWND hwnd) {
             g.FillEllipse(&knobBr, g_cfg.showProgress ? (W - 52.0f) : (W - 72.0f), static_cast<REAL>(r3y + 11), 16.0f, 16.0f);
 
             // Row 4: Notify on save load switch
-            int r4y = 322;
+            int r4y = 362;
             addRect(UI_TOGGLE_NOTIFY_LOAD, 22, r4y, W - 44, 38);
             GraphicsPath r4p;
             AddRoundedRect(r4p, 22.0f, static_cast<REAL>(r4y), W - 44.0f, 38.0f, 6.0f);
@@ -1905,7 +2115,7 @@ static void DrawConfigOverlay(HWND hwnd) {
             g.FillEllipse(&knobBr, g_cfg.notifyOnLoad ? (W - 52.0f) : (W - 72.0f), static_cast<REAL>(r4y + 11), 16.0f, 16.0f);
 
             // Row 5: Overlay hotkey rebind
-            int r5y = 368;
+            int r5y = 408;
             addRect(UI_REBIND_KEY, 22, r5y, W - 44, 38);
             GraphicsPath r5p;
             AddRoundedRect(r5p, 22.0f, static_cast<REAL>(r5y), W - 44.0f, 38.0f, 6.0f);
@@ -1923,7 +2133,7 @@ static void DrawConfigOverlay(HWND hwnd) {
                 : (L"[  " + VkToKeyName(g_cfg.toggleKey) + L"  ]");
             g.DrawString(keyText.c_str(), -1, &fRowBold, RectF(W - 210.0f, static_cast<REAL>(r5y), 176.0f, 38.0f), &sfRight, &pinkBr);
 
-            int by = 422;
+            int by = 462;
             addRect(UI_BTN_TEST, 22, by, W - 44, 40);
             GraphicsPath btnP;
             AddRoundedRect(btnP, 22.0f, static_cast<REAL>(by), W - 44.0f, 40.0f, 8.0f);
@@ -1932,9 +2142,11 @@ static void DrawConfigOverlay(HWND hwnd) {
                 g_hoverId == UI_BTN_TEST ? Color(255, 186, 108, 255) : Color(255, 147, 51, 234));
             g.FillPath(&ctaBr, &btnP);
 
-            const wchar_t* platName = g_cfg.style == PlatformStyle::ViceNeon ? L"VICE NEON"
+            const wchar_t* platName = g_cfg.style == PlatformStyle::Mare ? L"MAR\u00C9"
+                : (g_cfg.style == PlatformStyle::Mirage ? L"MIRAGE"
+                : (g_cfg.style == PlatformStyle::Radio99 ? L"RADIO 99"
                 : (g_cfg.style == PlatformStyle::XboxSeries ? L"XBOX SERIES"
-                : (g_cfg.style == PlatformStyle::PlayStation5 ? L"PS5" : L"STEAM"));
+                : (g_cfg.style == PlatformStyle::PlayStation5 ? L"PS5" : L"STEAM"))));
             wchar_t testLabel[96];
             std::swprintf(testLabel, 96,
                 LText(L"TESTAR NOTIFICA\u00C7\u00C3O (%s)", L"TEST NOTIFICATION (%s)", L"PROBAR NOTIFICACI\u00D3N (%s)"),
@@ -2268,7 +2480,9 @@ static LRESULT CALLBACK ConfigWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             int mx = static_cast<int>(static_cast<short>(LOWORD(lp)));
             int my = static_cast<int>(static_cast<short>(HIWORD(lp)));
             int hit = HitTestUi(mx, my);
-            if (hit == UI_STYLE_VICE) { g_waitingForKey = false; g_cfg.style = PlatformStyle::ViceNeon; SaveConfig(); DrawConfigOverlay(hwnd); }
+            if (hit == UI_STYLE_MARE) { g_waitingForKey = false; g_cfg.style = PlatformStyle::Mare; SaveConfig(); DrawConfigOverlay(hwnd); }
+            else if (hit == UI_STYLE_MIRAGE) { g_waitingForKey = false; g_cfg.style = PlatformStyle::Mirage; SaveConfig(); DrawConfigOverlay(hwnd); }
+            else if (hit == UI_STYLE_RADIO) { g_waitingForKey = false; g_cfg.style = PlatformStyle::Radio99; SaveConfig(); DrawConfigOverlay(hwnd); }
             else if (hit == UI_STYLE_XBOX) { g_waitingForKey = false; g_cfg.style = PlatformStyle::XboxSeries; SaveConfig(); DrawConfigOverlay(hwnd); }
             else if (hit == UI_STYLE_PS5) { g_waitingForKey = false; g_cfg.style = PlatformStyle::PlayStation5; SaveConfig(); DrawConfigOverlay(hwnd); }
             else if (hit == UI_STYLE_STEAM) { g_waitingForKey = false; g_cfg.style = PlatformStyle::Steam; SaveConfig(); DrawConfigOverlay(hwnd); }
@@ -2380,7 +2594,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     wcToast.cbSize = sizeof(wcToast);
     wcToast.lpfnWndProc = DefWindowProcW;
     wcToast.hInstance = g_hModule;
-    wcToast.lpszClassName = L"Rage9AchToastOverlayClass";
+    wcToast.lpszClassName = L"GtaviAchToastOverlayClass";
     RegisterClassExW(&wcToast);
 
     g_toastHwnd = CreateWindowExW(
@@ -2394,7 +2608,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     wcBackdrop.hInstance = g_hModule;
     wcBackdrop.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wcBackdrop.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
-    wcBackdrop.lpszClassName = L"Rage9AchBackdropClass";
+    wcBackdrop.lpszClassName = L"GtaviAchBackdropClass";
     RegisterClassExW(&wcBackdrop);
 
     g_backdropHwnd = CreateWindowExW(
@@ -2410,16 +2624,16 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     wcCfg.lpfnWndProc = ConfigWndProc;
     wcCfg.hInstance = g_hModule;
     wcCfg.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wcCfg.lpszClassName = L"Rage9AchConfigWindowClass";
+    wcCfg.lpszClassName = L"GtaviAchConfigWindowClass";
     RegisterClassExW(&wcCfg);
 
     const int cfgW = 440;
-    const int cfgH = 522;
+    const int cfgH = 562;
     int cx = (GetSystemMetrics(SM_CXSCREEN) - cfgW) / 2;
     int cy = (GetSystemMetrics(SM_CYSCREEN) - cfgH) / 2;
     g_configHwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOOLWINDOW,
-        wcCfg.lpszClassName, L"RAGE9 Achievement Overlay",
+        wcCfg.lpszClassName, L"GTAVI Achievement Notifier",
         WS_POPUP,
         cx, cy, cfgW, cfgH, nullptr, nullptr, g_hModule, nullptr);
 
@@ -2454,10 +2668,18 @@ static DWORD WINAPI OverlayThread(LPVOID) {
             }
         }
 
+        const auto request = g_pauseMenu.Poll();
+        if (request != PauseMenu::Action::None && gameFocused && !cfgVisible && g_configHwnd) {
+            g_activeTab = request == PauseMenu::Action::Settings ? ConfigTab::Settings : ConfigTab::Achievements;
+            g_achScrollY = 0;
+            g_hoverId = 0;
+            OpenConfigOverlay();
+            LogLine(g_activeTab == ConfigTab::Settings ? "Pause menu requested settings." : "Pause menu requested achievements.");
+        }
         bool curToggle = (!g_waitingForKey && GetTickCount() >= g_hotkeyCooldownTick)
             ? ((GetAsyncKeyState(g_cfg.toggleKey) & 0x8000) != 0)
             : false;
-        if (curToggle && !prevF7 && g_configHwnd) {
+        if (request == PauseMenu::Action::None && curToggle && !prevF7 && g_configHwnd) {
             if (cfgVisible) {
                 CloseConfigOverlay(true);
             } else if (gameFocused) {
@@ -2676,6 +2898,7 @@ static void InitPaths() {
     g_soundsDir = g_exeDir + "\\mods\\sounds";
     g_iconsDir = g_exeDir + "\\mods\\icons";
 
+    g_pauseMenu.Init(rootDir);
     LoadConfig();
     LoadExistingUnlocksFromFile(g_exeDir + "\\rage9-achievements-events.json");
     if (!g_parentDir.empty()) {
@@ -2685,7 +2908,7 @@ static void InitPaths() {
 
 static DWORD WINAPI HookWorkerThread(LPVOID) {
     InitPaths();
-    LogLine("RAGE9 Achievement Notifier initialized (F7 opens config).");
+    LogLine("GTAVI Achievement Notifier initialized.");
 
     HANDLE uiThread = CreateThread(nullptr, 0, OverlayThread, nullptr, 0, nullptr);
     if (uiThread) CloseHandle(uiThread);

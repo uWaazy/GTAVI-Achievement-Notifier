@@ -1,12 +1,12 @@
 name: "Feature Request / Suggestion"
-description: Suggest a new notification style, overlay improvement, audio tweak, or feature for RAGE9 Achievement Notifier.
+description: Suggest a new notification style, overlay improvement, audio tweak, or feature for GTAVI Achievement Notifier.
 title: "[Suggestion]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Have an idea to make **RAGE9 Achievement Notifier** even better? Share it below!
+        Have an idea to make **GTAVI Achievement Notifier** even better? Share it below!
         *You can write in English, Portuguese (PT-BR), or Spanish (ES).*
   - type: dropdown
     id: category
@@ -14,7 +14,8 @@ body:
       label: Category
       options:
         - New Notification Style / Animation
-        - Vice Neon / Xbox / PS5 / Steam Style Improvement
+        - GTAVI / Xbox / PS5 / Steam Style Improvement
+        - Pause Menu / VISE GameUI
         - In-Game Overlay (Settings / Achievements List)
         - Audio / Synthesized Chime / WAV Support
         - Hotkeys / Controller Support

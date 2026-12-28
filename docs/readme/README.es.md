@@ -1,8 +1,8 @@
-# RAGE9 Achievement Notifier
+# GTAVI Achievement Notifier · 1.2.0
 
 **Idiomas:** [English](../../README.md) · [Português (BR)](README.pt-BR.md) · **Español**
 
-Mod independiente en C++17 (cero dependencias externas) que intercepta eventos reales de logros en tiempo real en los runners/ports **RAGE9**, muestra notificaciones con el estilo y animaciones **2026** de **Vice Neon**, **Xbox Series**, **PlayStation 5** o **Steam**, incluye un menú in-game con la tecla **`F7`** (personalizable) con la lista completa de 55 logros y exporta `rage9-achievements-events.json` (compatible opcionalmente con el plugin **Local Achievements** de Playnite).
+Mod independiente en C++17 (cero dependencias externas) que intercepta eventos reales de logros en tiempo real en los runners/ports **GTA 6**, muestra notificaciones con el estilo y animaciones de **GTAVI · Maré** (predeterminado), **Mirage**, **Radio 99**, **Xbox Series**, **PlayStation 5** o **Steam**, incluye un menú in-game con la tecla **`F7`** (personalizable) con la lista completa de 55 logros y exporta `rage9-achievements-events.json` (compatible opcionalmente con el plugin **Local Achievements** de Playnite).
 
 ---
 
@@ -19,14 +19,16 @@ Mod independiente en C++17 (cero dependencias externas) que intercepta eventos r
 ## Características
 
 - **Cero dependencias**: un único archivo `rage9_ach_notifier.dll` en la carpeta `mods\` del runner (no requiere `bbc_mods`, `VISE` ni tener Playnite abierto).
-- **4 estilos 2026 configurables in-game (`F7` / tecla personalizable)**:
-  - **Vice Neon (2026)**: tarjeta oscura neón deslizándose en la parte superior central con barra degradada rosa/púrpura, barrido luminoso animado, acentos cian/dorado en logros raros y sonido synthwave.
+- **6 estilos configurables in-game (`F7` / tecla personalizable)**:
+  - **GTAVI · Maré (Predeterminado)**: tarjeta superior central con foto polaroid inclinada, título en Georgia cursiva, sol poniente con palmera y barra de marea animada.
+  - **GTAVI · Mirage**: marco art déco escalonado con rayos solares dorados, retrato centrado con doble borde y variantes rara/mítica.
+  - **GTAVI · Radio 99**: tarjeta biselada en la esquina inferior izquierda con bloque de señal `VI`, barras de ecualizador animadas y dial de sintonía.
   - **Xbox Series (Visual Refresh 2026)**: píldora expansiva en la base central con ramas de laurel, icono estilizado (Trofeo estándar / Diamante raro / Estrella Mítica al 100%), insignia `G`, arte del logro y anillo de pulso animado.
-  - **PlayStation 5 (2026)**: tarjeta oscura compacta deslizándose en la esquina superior derecha con arte `52x52`, minitrofeo de color (**Bronce / Plata / Oro / Platino**) y contador `X / 55`.
-  - **Steam (2026)**: tarjeta deslizándose en la esquina inferior derecha con arte `56x56`, **brillo dorado radiante** en logros raros/míticos y barra de progreso en avance parcial.
-- **Audio nativo por plataforma y rareza**: síntesis PCM 44.1 kHz integrada para estándar, raro/oro, platino/mítico y progreso — con soporte opcional de archivos `.wav` en `mods\sounds\` (`vice.wav`, `vice_rare.wav`, `vice_mythic.wav`, `xbox.wav`, `xbox_rare.wav`, `ps5.wav`, `ps5_gold.wav`, `ps5_platinum.wav`, `steam.wav`, `steam_rare.wav`, `progress.wav`).
+  - **PlayStation 5**: tarjeta oscura compacta deslizándose en la esquina superior derecha con arte `52x52`, minitrofeo de color (**Bronce / Plata / Oro / Platino**) y contador `X / 55`.
+  - **Steam**: tarjeta deslizándose en la esquina inferior derecha con arte `56x56`, **brillo dorado radiante** en logros raros/míticos y barra de progreso en avance parcial.
+- **Audio original por plataforma y rareza**: síntesis PCM 44.1 kHz integrada para estándar, raro/oro, platino/mítico y progreso — con soporte opcional de archivos `.wav` en `mods\sounds\` (`mare.wav`, `mirage.wav`, `radio.wav`, `xbox.wav`, `ps5.wav`, `steam.wav`, más variantes `_rare`/`_mythic`/`_gold`/`_platinum` y `progress.wav`).
 - **Progreso en tiempo real (`1%..99%`) sin falsos positivos**: solo notifica cuando el porcentaje avanza estrictamente (`percent > anterior`), guarda el progreso separado de los desbloqueos (`100%`) y suprime silenciosamente la ráfaga inicial al cargar partida (configurable con **Notificar al cargar partida** en `F7`).
-- **3 idiomas completos**: **Auto** (detecta el idioma de Windows), **Português (BR)**, **English** y **Español** — traduce toda la interfaz `F7`, las notificaciones y los **55 logros** (títulos y descripciones).
+- **3 idiomas completos**: **Auto** (juego o Windows), **Português (BR)**, **English** y **Español** — traduce toda la interfaz `F7`, las notificaciones y los **55 logros** (títulos y descripciones).
 - **Panel `F7` inteligente y modal**:
   - Bloquea clics, cámara y controles del juego mientras está abierto (`ESC`, `F7` o clic fuera devuelven el control).
   - Nunca se superpone a otras aplicaciones fuera del juego (anclado a la ventana del runner; se oculta automáticamente al hacer Alt+Tab).
@@ -35,25 +37,24 @@ Mod independiente en C++17 (cero dependencias externas) que intercepta eventos r
 
 ---
 
-## Instalación en Runners y Ports
+## Instalación y actualización
 
-Copia `dist\mods\rage9_ach_notifier.dll` a la carpeta `mods\` correspondiente según la estructura de tu runner/port:
+Cierra el juego. Copia `mods\rage9_ach_notifier.dll` del ZIP en la carpeta `mods` del cargador activo. Para una compilación local, utiliza `dist\mods` como origen. Conserva tu INI, iconos y sonidos.
 
-| Runner / Port | Dónde colocar la DLL | Dónde colocar iconos opcionales (`1.png..55.png`) |
-| :--- | :--- | :--- |
-| **Vodka** | `Vodka\mods\rage9_ach_notifier.dll` | `Vodka\mods\icons\` |
-| **Clancy** | `Clancy\bin\mods\rage9_ach_notifier.dll` | `Clancy\bin\mods\icons\` |
-| **LarpNeo** | `LarpNeo\bin\mods\rage9_ach_notifier.dll` | `LarpNeo\bin\mods\icons\` |
-| **LarpCity** | `LarpCity\bin\mods\rage9_ach_notifier.dll` | `LarpCity\bin\mods\icons\` |
-| **Doomsday / Otros** | `<CarpetaDelEjecutable>\mods\rage9_ach_notifier.dll` | `<CarpetaDelEjecutable>\mods\icons\` |
+Tequila comparte la carpeta de mods en modo clásico y nativo. En vodka-continued y Suspect, comprueba el cargador del modo elegido. Cada modo requiere una prueba en el juego.
 
-> **Regla general:** si el ejecutable principal del port está dentro de una subcarpeta `bin\`, usa `bin\mods\`. Si el ejecutable está en la raíz del runner, usa `mods\`.
+### Menú de pausa
+
+Si usas VISE con Luau y opciones nativas de GameUI, copia `scripts/gtavi_notifier.luau` en la carpeta de scripts de VISE junto a `lib/`. Mantén el nombre del archivo. El adaptador es opcional.
+
+En **Pausa → Opciones → GTAVI Achievement Notifier**, cambia **Configurar notificaciones** o **Ver logros**. La sección es nativa. Cada interruptor abre la pestaña correspondiente del panel F7. Pulsa Esc para volver.
+
+La sección sigue el idioma del juego en portugués, inglés y español, con inglés como alternativa. El modo Auto de F7 usa el idioma del juego con el adaptador activo y el de Windows en los demás casos. La elección manual tiene prioridad en el panel. F7 funciona independientemente de VISE.
 
 ### Cómo usar
-1. Con el juego cerrado, copia `rage9_ach_notifier.dll` en la carpeta `mods\` del runner.
-2. *(Opcional)* Si deseas mostrar artes personalizadas en las notificaciones y en la lista, coloca imágenes cuadradas de `1.png` a `55.png` en `mods\icons\` (no incluidas en este repositorio).
-3. Inicia el juego normalmente y pulsa **`F7`** (personalizable en Ajustes) durante la partida para:
-   - Elegir **Vice Neon**, **Xbox Series**, **PS5** o **Steam**;
+1. *(Opcional)* Si deseas mostrar artes personalizadas en las notificaciones y en la lista, coloca imágenes cuadradas de `1.png` a `55.png` en `mods\icons\` (no incluidas en este repositorio).
+2. Inicia el juego normalmente y pulsa **`F7`** (personalizable en Ajustes) durante la partida para:
+   - Elegir **Maré**, **Mirage**, **Radio 99**, **Xbox Series**, **PS5** o **Steam**;
    - Cambiar la **Tecla del menú**, idioma (**Auto / PT-BR / EN / ES**), sonido, progreso en tiempo real y notificación al cargar partida;
    - Usar **PROBAR NOTIFICACIÓN** (alterna Estándar → Progreso → Raro → Mítico/Platino);
    - Seguir los 55 logros en la pestaña **LOGROS**.

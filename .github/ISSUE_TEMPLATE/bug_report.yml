@@ -1,5 +1,5 @@
 name: "Bug Report / Crash / Hook Issue"
-description: Report a bug, crash, hook failure, visual glitch, or achievement sync issue in RAGE9 Achievement Notifier.
+description: Report a bug, crash, hook failure, visual glitch, or achievement sync issue in GTAVI Achievement Notifier.
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -14,7 +14,9 @@ body:
     attributes:
       label: Mod Version
       options:
-        - v1.0.0 (Latest)
+        - v1.2.0 (Local)
+        - v1.1.0
+        - v1.0.0
         - Older / Custom build
     validations:
       required: true
@@ -38,6 +40,9 @@ body:
     attributes:
       label: Runner / Port
       options:
+        - Tequila
+        - vodka-continued
+        - Suspect
         - Vodka
         - Clancy
         - LarpNeo
@@ -51,7 +56,9 @@ body:
     attributes:
       label: Active Notification Style
       options:
-        - Vice Neon (2026)
+        - GTAVI · Maré (Default)
+        - GTAVI · Mirage
+        - GTAVI · Radio 99
         - Xbox Series (2026)
         - PlayStation 5 (2026)
         - Steam (2026)

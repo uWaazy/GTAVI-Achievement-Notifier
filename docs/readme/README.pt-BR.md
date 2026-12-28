@@ -1,8 +1,8 @@
-# RAGE9 Achievement Notifier
+# GTAVI Achievement Notifier · 1.2.0
 
 **Idiomas:** [English](../../README.md) · **Português (BR)** · [Español](README.es.md)
 
-Mod standalone em C++17 (zero dependências externas) que intercepta eventos reais de conquistas em tempo real nos runners/ports **RAGE9**, exibe notificações com o visual e animações **2026** de **Vice Neon**, **Xbox Series**, **PlayStation 5** ou **Steam**, inclui menu in-game na tecla **`F7`** (personalizável) com lista completa das 55 conquistas e exporta `rage9-achievements-events.json` (compatível opcionalmente com o plugin **Local Achievements** do Playnite).
+Mod standalone em C++17 (zero dependências externas) que intercepta eventos reais de conquistas em tempo real nos runners/ports **GTA 6**, exibe notificações com o visual e animações de **GTAVI · Maré** (padrão), **Mirage**, **Radio 99**, **Xbox Series**, **PlayStation 5** ou **Steam**, inclui menu in-game na tecla **`F7`** (personalizável) com lista completa das 55 conquistas e exporta `rage9-achievements-events.json` (compatível opcionalmente com o plugin **Local Achievements** do Playnite).
 
 ---
 
@@ -19,14 +19,16 @@ Mod standalone em C++17 (zero dependências externas) que intercepta eventos rea
 ## Recursos
 
 - **Zero dependências**: apenas um arquivo `rage9_ach_notifier.dll` na pasta `mods\` do runner (não depende de `bbc_mods`, `VISE` ou Playnite aberto).
-- **4 estilos 2026 configuráveis in-game (`F7` / tecla personalizável)**:
-  - **Vice Neon (2026)**: cartão escuro neon deslizando no topo central com barra superior em degradê rosa/roxo, varredura luminosa animada, destaques ciano/dourado nas raras e chime synthwave exclusivo.
+- **6 estilos configuráveis in-game (`F7` / tecla personalizável)**:
+  - **GTAVI · Maré (Padrão)**: cartão no topo central com foto polaroid inclinada, título em Georgia itálico, sol poente com palmeira e barra de maré animada na base.
+  - **GTAVI · Mirage**: moldura art déco escalonada com raios solares dourados, retrato centralizado com borda dupla e variações rara/mítica.
+  - **GTAVI · Radio 99**: cartão chanfrado no canto inferior esquerdo com bloco de sinal `VI`, barras de equalizador animadas e mostrador de sintonia.
   - **Xbox Series (Visual Refresh 2026)**: pílula expansiva na base central com ramos de louro, ícone estilizado (Troféu padrão / Diamante raro / Estrela Mítica no 100%), selo `G`, arte da conquista e anel de pulso animado.
-  - **PlayStation 5 (2026)**: cartão escuro compacto deslizando no canto superior direito com arte `52x52`, mini troféu colorido (**Bronze / Prata / Ouro / Platina**) e contador `X / 55`.
-  - **Steam (2026)**: cartão deslizando no canto inferior direito com arte `56x56`, **brilho dourado radiante** nas conquistas raras/míticas e barra de progresso em avanço parcial.
-- **Sons nativos por plataforma e raridade**: síntese PCM 44.1 kHz embutida para padrão, rara/ouro, platina/mítica e progresso — com suporte a override opcional em `mods\sounds\` (`vice.wav`, `vice_rare.wav`, `vice_mythic.wav`, `xbox.wav`, `xbox_rare.wav`, `ps5.wav`, `ps5_gold.wav`, `ps5_platinum.wav`, `steam.wav`, `steam_rare.wav`, `progress.wav`).
+  - **PlayStation 5**: cartão escuro compacto deslizando no canto superior direito com arte `52x52`, mini troféu colorido (**Bronze / Prata / Ouro / Platina**) e contador `X / 55`.
+  - **Steam**: cartão deslizando no canto inferior direito com arte `56x56`, **brilho dourado radiante** nas conquistas raras/míticas e barra de progresso em avanço parcial.
+- **Sons autorais por plataforma e raridade**: síntese PCM 44.1 kHz embutida para padrão, rara/ouro, platina/mítica e progresso — com suporte a override opcional em `mods\sounds\` (`mare.wav`, `mirage.wav`, `radio.wav`, `xbox.wav`, `ps5.wav`, `steam.wav`, além de variantes `_rare`/`_mythic`/`_gold`/`_platinum` e `progress.wav`).
 - **Progresso em tempo real (`1%..99%`) sem falsos positivos**: só notifica quando o percentual avança estritamente (`percent > anterior`), persiste progresso separado de desbloqueios (`100%`) e suprime silenciosamente a rajada inicial ao carregar save (com opção **Notificar ao carregar save** no `F7`).
-- **3 idiomas completos**: **Auto** (detecta idioma do Windows), **Português (BR)**, **English** e **Español** — traduz toda a interface `F7`, notificações e todas as **55 conquistas** (títulos e descrições).
+- **3 idiomas completos**: **Auto** (jogo ou Windows), **Português (BR)**, **English** e **Español** — traduz toda a interface `F7`, notificações e todas as **55 conquistas** (títulos e descrições).
 - **Painel `F7` inteligente e modal**:
   - Bloqueia cliques, câmera e comandos do jogo enquanto está aberto (`ESC`, `F7` ou clique fora devolvem o controle).
   - Nunca sobrepõe outros aplicativos fora do jogo (ancorado à janela do runner; fecha/oculta automaticamente ao dar Alt+Tab).
@@ -35,25 +37,24 @@ Mod standalone em C++17 (zero dependências externas) que intercepta eventos rea
 
 ---
 
-## Instalação nos Runners e Ports
+## Instalação e atualização
 
-Copie `dist\mods\rage9_ach_notifier.dll` para a pasta `mods\` correta de acordo com a estrutura do seu runner/port:
+Feche o jogo. Copie `mods\rage9_ach_notifier.dll` do ZIP para a pasta `mods` do carregador ativo. Se compilou localmente, use `dist\mods` como origem. Preserve seu INI, ícones e sons.
 
-| Runner / Port | Onde colocar a DLL | Onde colocar ícones opcionais (`1.png..55.png`) |
-| :--- | :--- | :--- |
-| **Vodka** | `Vodka\mods\rage9_ach_notifier.dll` | `Vodka\mods\icons\` |
-| **Clancy** | `Clancy\bin\mods\rage9_ach_notifier.dll` | `Clancy\bin\mods\icons\` |
-| **LarpNeo** | `LarpNeo\bin\mods\rage9_ach_notifier.dll` | `LarpNeo\bin\mods\icons\` |
-| **LarpCity** | `LarpCity\bin\mods\rage9_ach_notifier.dll` | `LarpCity\bin\mods\icons\` |
-| **Doomsday / Outros** | `<PastaDoExecutavel>\mods\rage9_ach_notifier.dll` | `<PastaDoExecutavel>\mods\icons\` |
+O Tequila compartilha a pasta de mods nos modos clássico e nativo. No vodka-continued e no Suspect, confira o carregador do modo escolhido. Cada modo precisa de teste em jogo.
 
-> **Regra geral:** se o executável principal do port fica dentro de uma subpasta `bin\`, a pasta é `bin\mods\`. Se o executável fica na raiz do runner, a pasta é `mods\`.
+### Menu de pausa
+
+Se você usa VISE com Luau e suporte a opções nativas do GameUI, copie `scripts/gtavi_notifier.luau` para a pasta de scripts do VISE ao lado de `lib/`. Mantenha o nome do arquivo. O adaptador é opcional.
+
+Em **Pausa → Opções → GTAVI Achievement Notifier**, alterne **Configurar notificações** ou **Ver conquistas**. A seção é nativa. Cada interruptor abre a aba correspondente do painel F7. Pressione Esc para voltar.
+
+A seção segue o idioma do jogo em português, inglês e espanhol, com inglês como alternativa. O modo Auto do F7 usa o idioma do jogo com o adaptador ativo e o do Windows nos demais casos. A escolha manual tem prioridade no painel. O F7 funciona independentemente do VISE.
 
 ### Como usar
-1. Com o jogo fechado, copie `rage9_ach_notifier.dll` para a pasta `mods\` do runner.
-2. *(Opcional)* Se quiser usar artes personalizadas nas notificações e na lista, coloque imagens quadradas `1.png` até `55.png` em `mods\icons\` (não incluídas no repositório por segurança).
-3. Abra o jogo normalmente e pressione **`F7`** (reconfigurável em Configurações) dentro do gameplay para:
-   - Escolher **Vice Neon**, **Xbox Series**, **PS5** ou **Steam**;
+1. *(Opcional)* Se quiser usar artes personalizadas nas notificações e na lista, coloque imagens quadradas `1.png` até `55.png` em `mods\icons\` (não incluídas no repositório por segurança).
+2. Abra o jogo normalmente e pressione **`F7`** (reconfigurável em Configurações) dentro do gameplay para:
+   - Escolher **Maré**, **Mirage**, **Radio 99**, **Xbox Series**, **PS5** ou **Steam**;
    - Alterar a **Tecla do menu**, idioma (**Auto / PT-BR / EN / ES**), som, progresso em tempo real e notificação ao carregar save;
    - Usar **TESTAR NOTIFICAÇÃO** (alterna Padrão → Progresso → Rara → Mítica/Platina);
    - Acompanhar todas as 55 conquistas na aba **CONQUISTAS**.
