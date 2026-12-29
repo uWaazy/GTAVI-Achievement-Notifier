@@ -80,7 +80,7 @@ int32_t VISE_CALL selectEntry(void*, vise_handle_t) {
     const auto status = showCatalog(catalog, labels[code]);
     if (status != VISE_OK) {
         destroyPage();
-        logStatus("Native page unavailable, opening F7 achievements", status);
+        logStatus("Native page unavailable, opening F2 achievements", status);
         openOverlay();
     } else logStatus("Native achievements page requested", status);
     return 1;

@@ -250,6 +250,8 @@ struct ToastItem {
     int totalCount;
 };
 
+constexpr int kDefaultToggleKey = VK_F2;
+
 struct Config {
     PlatformStyle style = PlatformStyle::Mare;
     LangMode lang = LangMode::Auto;
@@ -257,7 +259,7 @@ struct Config {
     bool showProgress = true;
     bool notifyOnLoad = false;
     int durationMs = 5400;
-    int toggleKey = VK_F7;
+    int toggleKey = kDefaultToggleKey;
 };
 
 using WriteAchievementFn = void(__fastcall*)(void* taskPtr);
@@ -377,8 +379,8 @@ static void LoadConfig() {
     g_cfg.notifyOnLoad = GetPrivateProfileIntA("Notifier", "NotifyOnLoad", 0, g_iniPath.c_str()) != 0;
     int dur = GetPrivateProfileIntA("Notifier", "DurationMs", 5400, g_iniPath.c_str());
     g_cfg.durationMs = std::max(2500, std::min(12000, dur));
-    int tk = GetPrivateProfileIntA("Notifier", "ToggleKey", VK_F7, g_iniPath.c_str());
-    if (tk < 0x08 || tk > 0xFE || tk == VK_ESCAPE) tk = VK_F7;
+    int tk = GetPrivateProfileIntA("Notifier", "ToggleKey", kDefaultToggleKey, g_iniPath.c_str());
+    if (tk < 0x08 || tk > 0xFE || tk == VK_ESCAPE) tk = kDefaultToggleKey;
     g_cfg.toggleKey = tk;
 }
 
@@ -2647,7 +2649,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     bool showing = false;
     ToastItem activeItem{};
     DWORD showStartTick = 0;
-    bool prevF7 = false;
+    bool prevToggle = false;
     HWND lastSyncedGame = nullptr;
 
     while (InterlockedCompareExchange(&g_running, 1, 1) == 1) {
@@ -2688,14 +2690,14 @@ static DWORD WINAPI OverlayThread(LPVOID) {
         bool curToggle = (!g_waitingForKey && GetTickCount() >= g_hotkeyCooldownTick)
             ? ((GetAsyncKeyState(g_cfg.toggleKey) & 0x8000) != 0)
             : false;
-        if (request == PauseMenu::Action::None && curToggle && !prevF7 && g_configHwnd) {
+        if (request == PauseMenu::Action::None && curToggle && !prevToggle && g_configHwnd) {
             if (cfgVisible) {
                 CloseConfigOverlay(true);
             } else if (gameFocused) {
                 OpenConfigOverlay();
             }
         }
-        prevF7 = curToggle;
+        prevToggle = curToggle;
 
         if (!showing && gameFocused) {
             EnterCriticalSection(&g_lock);
