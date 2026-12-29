@@ -278,6 +278,7 @@ static Config g_cfg;
 static PauseMenu g_pauseMenu;
 static std::atomic<LangMode> g_menuLanguage{LangMode::Auto};
 static std::atomic<bool> g_openAchievements{false};
+static std::atomic<int> g_pauseFocusAchId{0};
 static std::vector<UnlockRecord> g_unlocks;
 static std::vector<ProgressRecord> g_progress;
 static std::deque<ToastItem> g_toastQueue;
@@ -285,6 +286,7 @@ static std::vector<uint8_t> g_activeWavBuf;
 static HWND g_configHwnd = nullptr;
 static HWND g_backdropHwnd = nullptr;
 static HWND g_toastHwnd = nullptr;
+static HWND g_pauseCardHwnd = nullptr;
 static HWND g_gameHwnd = nullptr;
 static bool g_gameDisabledByOverlay = false;
 static volatile LONG g_running = 1;
@@ -1087,7 +1089,7 @@ static float EaseOutCubic(float t) {
 }
 
 static bool IsOurOverlayWindow(HWND h) {
-    return h != nullptr && (h == g_toastHwnd || h == g_configHwnd || h == g_backdropHwnd);
+    return h != nullptr && (h == g_toastHwnd || h == g_configHwnd || h == g_backdropHwnd || h == g_pauseCardHwnd);
 }
 
 struct EnumGameWinCtx {
@@ -1149,8 +1151,196 @@ static RECT GetGameRect() {
 static void SyncOverlayOwners(HWND game) {
     if (!game || !IsWindow(game)) return;
     if (g_toastHwnd) SetWindowLongPtrW(g_toastHwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(game));
+    if (g_pauseCardHwnd) SetWindowLongPtrW(g_pauseCardHwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(game));
     if (g_backdropHwnd) SetWindowLongPtrW(g_backdropHwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(game));
     if (g_configHwnd) SetWindowLongPtrW(g_configHwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(g_backdropHwnd ? g_backdropHwnd : game));
+}
+
+static void RenderPauseFocusCard(HWND hwnd, int achId) {
+    using namespace Gdiplus;
+    if (!hwnd || achId < 1 || achId > 55 || !kCatalog[achId].name) return;
+
+    const int W = 420;
+    const int H = 114;
+
+    bool unlocked = false;
+    uint32_t pct = 0;
+    std::string ts;
+    char key[4];
+    std::snprintf(key, sizeof(key), "%d", achId);
+    EnterCriticalSection(&g_lock);
+    for (const auto& u : g_unlocks) {
+        if (u.id == key || u.name == kCatalog[achId].name) {
+            unlocked = true;
+            pct = 100;
+            ts = u.timestamp;
+            break;
+        }
+    }
+    if (!unlocked) {
+        for (const auto& p : g_progress) {
+            if (p.id == key) { pct = p.percent; break; }
+        }
+    }
+    LeaveCriticalSection(&g_lock);
+
+    const auto& meta = kCatalog[achId];
+    const bool isMythic = (meta.tier == TrophyTier::Platinum);
+    const bool isRare = (isMythic || meta.tier == TrophyTier::Gold || meta.gamerscore >= 90);
+    Bitmap* artBmp = GetAchievementIcon(achId);
+
+    HDC screenDc = GetDC(nullptr);
+    HDC memDc = CreateCompatibleDC(screenDc);
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = W;
+    bmi.bmiHeader.biHeight = -H;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ oldBmp = SelectObject(memDc, bmp);
+
+    {
+        Graphics g(memDc);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        g.Clear(Color(0, 0, 0, 0));
+
+        Color platCol(255, 255, 169, 151);
+        const wchar_t* platLabel = L"GTAVI \u00B7 MAR\u00C9";
+        switch (g_cfg.style) {
+            case PlatformStyle::XboxSeries:   platCol = Color(255, 52, 211, 153);  platLabel = L"XBOX SERIES"; break;
+            case PlatformStyle::PlayStation5: platCol = Color(255, 96, 165, 250);  platLabel = L"PLAYSTATION 5"; break;
+            case PlatformStyle::Steam:        platCol = Color(255, 102, 192, 244); platLabel = L"STEAM"; break;
+            case PlatformStyle::Mirage:       platCol = Color(255, 255, 212, 138); platLabel = L"GTAVI \u00B7 MIRAGE"; break;
+            case PlatformStyle::Radio99:      platCol = Color(255, 166, 238, 255); platLabel = L"GTAVI \u00B7 RADIO 99"; break;
+            default: break;
+        }
+
+        Color accentCol = isRare ? Color(255, 245, 197, 66) : platCol;
+        Color bgTop = isRare ? Color(246, 56, 44, 18) : Color(244, 22, 18, 32);
+        Color bgBot = isRare ? Color(250, 32, 25, 12) : Color(248, 16, 14, 24);
+
+        GraphicsPath card;
+        AddRoundedRect(card, 4.0f, 4.0f, W - 8.0f, H - 8.0f, 11.0f);
+        LinearGradientBrush bg(PointF(4, 4), PointF(W - 4.0f, H - 4.0f), bgTop, bgBot);
+        g.FillPath(&bg, &card);
+
+        LinearGradientBrush topBar(PointF(16, 4), PointF(W - 16.0f, 4),
+            isRare ? Color(255, 250, 204, 21) : platCol,
+            isRare ? Color(255, 217, 119, 6) : Color(255, 168, 85, 247));
+        g.FillRectangle(&topBar, 16.0f, 4.0f, W - 32.0f, 3.0f);
+
+        Pen border(Color(isRare ? 210 : 135, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), isRare ? 1.7f : 1.2f);
+        g.DrawPath(&border, &card);
+
+        const float ax = 16.0f, ay = 20.0f, asz = 74.0f;
+        if (isRare) {
+            Pen gGlow(Color(140, 245, 197, 66), 3.0f);
+            g.DrawRectangle(&gGlow, ax - 2.0f, ay - 2.0f, asz + 4.0f, asz + 4.0f);
+        }
+        if (artBmp) {
+            DrawIconImage(g, artBmp, ax, ay, asz, asz, 8.0f, !unlocked && pct == 0u, unlocked ? 1.0f : 0.72f);
+        } else {
+            GraphicsPath boxP;
+            AddRoundedRect(boxP, ax, ay, asz, asz, 8.0f);
+            SolidBrush boxBg(isRare ? Color(255, 72, 54, 20) : Color(255, 36, 32, 50));
+            g.FillPath(&boxBg, &boxP);
+            SolidBrush starBr(accentCol);
+            g.FillEllipse(&starBr, ax + 21.0f, ay + 21.0f, 32.0f, 32.0f);
+        }
+        GraphicsPath artRim;
+        AddRoundedRect(artRim, ax, ay, asz, asz, 8.0f);
+        Pen rimPen(Color(210, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), 1.6f);
+        g.DrawPath(&rimPen, &artRim);
+
+        FontFamily ff(L"Segoe UI");
+        Font fPlat(&ff, 10.0f, FontStyleBold, UnitPixel);
+        Font fTitle(&ff, 15.0f, FontStyleBold, UnitPixel);
+        Font fDesc(&ff, 11.5f, FontStyleRegular, UnitPixel);
+        Font fMeta(&ff, 10.5f, FontStyleBold, UnitPixel);
+
+        StringFormat sfLeft; sfLeft.SetTrimming(StringTrimmingEllipsisCharacter); sfLeft.SetFormatFlags(StringFormatFlagsNoWrap);
+        StringFormat sfRight; sfRight.SetAlignment(StringAlignmentFar); sfRight.SetFormatFlags(StringFormatFlagsNoWrap);
+
+        SolidBrush accentBr(accentCol);
+        SolidBrush whiteBr(Color(255, 250, 248, 255));
+        SolidBrush subBr(isRare ? Color(255, 242, 224, 178) : Color(255, 192, 186, 212));
+
+        // Platform logo pill + rarity indicator on top row
+        wchar_t topTag[96];
+        if (isMythic) {
+            std::swprintf(topTag, 96, L"%s  \u2022  \u2605 %s", platLabel,
+                LText(L"M\u00CDTICA", L"MYTHIC", L"M\u00CDTICO"));
+        } else if (isRare) {
+            std::swprintf(topTag, 96, L"%s  \u2022  \u25C6 %s", platLabel,
+                LText(L"RARA", L"RARE", L"RARO"));
+        } else {
+            std::swprintf(topTag, 96, L"%s", platLabel);
+        }
+        g.DrawString(topTag, -1, &fPlat, RectF(102.0f, 16.0f, 220.0f, 16.0f), &sfLeft, &accentBr);
+
+        wchar_t valBuf[48];
+        if (g_cfg.style == PlatformStyle::PlayStation5) {
+            const wchar_t* tn = L"Bronze";
+            if (meta.tier == TrophyTier::Silver) tn = LText(L"Prata", L"Silver", L"Plata");
+            else if (meta.tier == TrophyTier::Gold) tn = LText(L"Ouro", L"Gold", L"Oro");
+            else if (meta.tier == TrophyTier::Platinum) tn = LText(L"Platina", L"Platinum", L"Platino");
+            std::swprintf(valBuf, 48, L"%s", tn);
+        } else if (meta.gamerscore > 0) {
+            std::swprintf(valBuf, 48, L"%d G", meta.gamerscore);
+        } else {
+            std::swprintf(valBuf, 48, LText(L"Platina", L"Platinum", L"Platino"));
+        }
+        g.DrawString(valBuf, -1, &fMeta, RectF(W - 102.0f, 16.0f, 86.0f, 16.0f), &sfRight, &accentBr);
+
+        std::wstring titleW = Utf8ToWide(CatalogName(achId));
+        std::wstring descW = Utf8ToWide(CatalogDesc(achId));
+        g.DrawString(titleW.c_str(), -1, &fTitle, RectF(102.0f, 36.0f, W - 118.0f, 22.0f), &sfLeft, &whiteBr);
+        g.DrawString(descW.c_str(), -1, &fDesc, RectF(102.0f, 60.0f, W - 118.0f, 18.0f), &sfLeft, &subBr);
+
+        if (unlocked) {
+            std::wstring statusW = ts.empty()
+                ? std::wstring(LText(L"Desbloqueada", L"Unlocked", L"Desbloqueado"))
+                : (std::wstring(LText(L"Desbloqueada  \u2022  ", L"Unlocked  \u2022  ", L"Desbloqueado  \u2022  ")) + Utf8ToWide(ts.substr(0, 10)));
+            SolidBrush unlBr(isRare ? Color(255, 253, 224, 71) : Color(255, 74, 222, 128));
+            g.DrawString(statusW.c_str(), -1, &fMeta, RectF(102.0f, 84.0f, W - 118.0f, 16.0f), &sfLeft, &unlBr);
+        } else {
+            float barX = 102.0f, barW = W - 166.0f;
+            GraphicsPath bgP;
+            AddRoundedRect(bgP, barX, 89.0f, barW, 6.0f, 3.0f);
+            SolidBrush bBg(Color(55, 255, 255, 255));
+            g.FillPath(&bBg, &bgP);
+            if (pct > 0u) {
+                float fw = std::max(6.0f, barW * (static_cast<float>(pct) / 100.0f));
+                GraphicsPath fgP;
+                AddRoundedRect(fgP, barX, 89.0f, fw, 6.0f, 3.0f);
+                SolidBrush bFg(accentCol);
+                g.FillPath(&bFg, &fgP);
+            }
+            wchar_t pBuf[16];
+            std::swprintf(pBuf, 16, L"%u%%", pct);
+            g.DrawString(pBuf, -1, &fMeta, RectF(W - 60.0f, 83.0f, 44.0f, 16.0f), &sfRight, &subBr);
+        }
+    }
+
+    RECT grc = GetGameRect();
+    POINT ptDst{ grc.right - W - 32, grc.top + 32 };
+    SIZE sz{ W, H };
+    POINT ptSrc{ 0, 0 };
+    BLENDFUNCTION bf{};
+    bf.BlendOp = AC_SRC_OVER;
+    bf.SourceConstantAlpha = 255;
+    bf.AlphaFormat = AC_SRC_ALPHA;
+    UpdateLayeredWindow(hwnd, screenDc, &ptDst, &sz, memDc, &ptSrc, 0, &bf, ULW_ALPHA);
+
+    SelectObject(memDc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(memDc);
+    ReleaseDC(nullptr, screenDc);
 }
 
 static void RenderToastFrame(HWND hwnd, const ToastItem& item, PlatformStyle style, float alpha, float enterT, float exitT) {
@@ -2224,6 +2414,10 @@ static void DrawConfigOverlay(HWND hwnd) {
                 int ga = a.unlocked ? 0 : (a.percent > 0u ? 1 : 2);
                 int gb = b.unlocked ? 0 : (b.percent > 0u ? 1 : 2);
                 if (ga != gb) return ga < gb;
+                int ta = static_cast<int>(a.meta->tier);
+                int tb = static_cast<int>(b.meta->tier);
+                if (ta != tb) return ta > tb;
+                if (a.meta->gamerscore != b.meta->gamerscore) return a.meta->gamerscore > b.meta->gamerscore;
                 if (ga == 1 && a.percent != b.percent) return a.percent > b.percent;
                 return a.id < b.id;
             });
@@ -2257,20 +2451,23 @@ static void DrawConfigOverlay(HWND hwnd) {
                     if (iy + itemH < listY || iy > listY + listH) continue;
 
                     const auto& row = visibleRows[i];
+                    bool isRareRow = (row.meta->tier == TrophyTier::Gold || row.meta->tier == TrophyTier::Platinum || row.meta->gamerscore >= 90);
                     GraphicsPath cardP;
                     AddRoundedRect(cardP, static_cast<REAL>(listX), static_cast<REAL>(iy), static_cast<REAL>(listW), static_cast<REAL>(itemH), 8.0f);
-                    Color bgCol = row.unlocked ? Color(55, 34, 194, 96) : (row.percent > 0u ? Color(46, 236, 72, 153) : Color(22, 255, 255, 255));
+                    Color bgCol = row.unlocked
+                        ? (isRareRow ? Color(74, 212, 160, 28) : Color(55, 34, 194, 96))
+                        : (row.percent > 0u ? Color(46, 236, 72, 153) : Color(22, 255, 255, 255));
                     SolidBrush cardBg(bgCol);
                     g.FillPath(&cardBg, &cardP);
-                    Color bdCol = row.unlocked ? Color(120, 74, 222, 128) : (row.percent > 0u ? Color(115, 255, 92, 168) : Color(32, 255, 255, 255));
-                    Pen cardBd(bdCol, 1.0f);
+                    Color bdCol = row.unlocked
+                        ? (isRareRow ? Color(195, 245, 197, 66) : Color(120, 74, 222, 128))
+                        : (row.percent > 0u ? Color(115, 255, 92, 168) : Color(32, 255, 255, 255));
+                    Pen cardBd(bdCol, isRareRow && row.unlocked ? 1.4f : 1.0f);
                     g.DrawPath(&cardBd, &cardP);
 
-                    // Left artwork icon (real 240x240 PNG if available, grayscale when locked, golden glow when rare)
                     float icx = static_cast<REAL>(listX + 8);
                     float icy = static_cast<REAL>(iy + 7);
                     Bitmap* rowBmp = GetAchievementIcon(row.id);
-                    bool isRareRow = (row.meta->tier == TrophyTier::Gold || row.meta->tier == TrophyTier::Platinum || row.meta->gamerscore >= 90);
                     if (rowBmp) {
                         if (row.unlocked && isRareRow) {
                             Pen gGlow(Color(150, 245, 197, 66), 2.6f);
@@ -2611,6 +2808,11 @@ static DWORD WINAPI OverlayThread(LPVOID) {
         wcToast.lpszClassName, L"", WS_POPUP,
         0, 0, 440, 96, nullptr, nullptr, g_hModule, nullptr);
 
+    g_pauseCardHwnd = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+        wcToast.lpszClassName, L"", WS_POPUP,
+        0, 0, 420, 114, nullptr, nullptr, g_hModule, nullptr);
+
     WNDCLASSEXW wcBackdrop{};
     wcBackdrop.cbSize = sizeof(wcBackdrop);
     wcBackdrop.lpfnWndProc = BackdropWndProc;
@@ -2651,6 +2853,8 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     DWORD showStartTick = 0;
     bool prevToggle = false;
     HWND lastSyncedGame = nullptr;
+    int renderedPauseFocusId = 0;
+    PlatformStyle renderedPauseStyle = g_cfg.style;
 
     while (InterlockedCompareExchange(&g_running, 1, 1) == 1) {
         MSG msg;
@@ -2740,11 +2944,28 @@ static DWORD WINAPI OverlayThread(LPVOID) {
             }
         }
 
+        int focusId = g_pauseFocusAchId.load();
+        if (g_pauseCardHwnd) {
+            if (focusId >= 1 && focusId <= 55 && gameFocused && !cfgVisible && !showing) {
+                if (focusId != renderedPauseFocusId || g_cfg.style != renderedPauseStyle || !IsWindowVisible(g_pauseCardHwnd)) {
+                    RenderPauseFocusCard(g_pauseCardHwnd, focusId);
+                    SetWindowPos(g_pauseCardHwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    renderedPauseFocusId = focusId;
+                    renderedPauseStyle = g_cfg.style;
+                }
+            } else if (IsWindowVisible(g_pauseCardHwnd)) {
+                ShowWindow(g_pauseCardHwnd, SW_HIDE);
+                renderedPauseFocusId = 0;
+            }
+        }
+
         Sleep(16);
     }
 
     CloseConfigOverlay(false);
     if (g_toastHwnd) DestroyWindow(g_toastHwnd);
+    if (g_pauseCardHwnd) DestroyWindow(g_pauseCardHwnd);
     if (g_configHwnd) DestroyWindow(g_configHwnd);
     if (g_backdropHwnd) DestroyWindow(g_backdropHwnd);
     ReleaseIconCache();
@@ -2986,6 +3207,51 @@ extern "C" __declspec(dllexport) int __cdecl GTAVI_ReadCatalogV1(MenuCatalog* ou
     }
     LeaveCriticalSection(&g_lock);
     return static_cast<int>(language);
+}
+
+extern "C" __declspec(dllexport) int __cdecl GTAVI_ReadCatalogV2(MenuCatalogV2* out) {
+    const auto language = g_menuLanguage.load();
+    if (!out || language == LangMode::Auto) return static_cast<int>(language);
+    EnterCriticalSection(&g_lock);
+    out->activeStyle = static_cast<int>(g_cfg.style);
+    for (int id = 1; id <= 55; ++id) {
+        auto& item = out->items[id - 1];
+        const bool isMythic = (kCatalog[id].tier == TrophyTier::Platinum);
+        const bool isRare = (isMythic || kCatalog[id].tier == TrophyTier::Gold || kCatalog[id].gamerscore >= 90);
+        item = {
+            id,
+            CatalogName(id, language),
+            CatalogDesc(id, language),
+            "",
+            0,
+            kCatalog[id].gamerscore,
+            static_cast<int>(kCatalog[id].tier),
+            false,
+            isRare,
+            isMythic
+        };
+        char key[4];
+        std::snprintf(key, sizeof(key), "%d", id);
+        for (const auto& u : g_unlocks) {
+            if (u.id == key || u.name == kCatalog[id].name) {
+                item.unlocked = true;
+                item.percent = 100;
+                item.timestamp = u.timestamp.c_str();
+                break;
+            }
+        }
+        if (!item.unlocked) {
+            for (const auto& p : g_progress) {
+                if (p.id == key) { item.percent = p.percent; break; }
+            }
+        }
+    }
+    LeaveCriticalSection(&g_lock);
+    return static_cast<int>(language);
+}
+
+extern "C" __declspec(dllexport) void __cdecl GTAVI_SetPauseFocusV1(int achievementId) {
+    g_pauseFocusAchId.store((achievementId >= 1 && achievementId <= 55) ? achievementId : 0);
 }
 
 extern "C" __declspec(dllexport) void __cdecl GTAVI_OpenAchievementsV1() {

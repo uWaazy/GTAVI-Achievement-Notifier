@@ -8,7 +8,9 @@ Mod independiente en C++17 (cero dependencias externas) que intercepta eventos r
 
 ## Vistas previas
 
-![Vista previa animada de overlays](../previews/preview-animations.gif)
+<p align="center">
+  <img src="../previews/preview-animations.gif" alt="Vista previa animada de overlays" />
+</p>
 
 | Panel `F2` — Configuración | Panel `F2` — Logros (`X / 55`) |
 | :---: | :---: |
@@ -18,7 +20,7 @@ Mod independiente en C++17 (cero dependencias externas) que intercepta eventos r
 
 ## Características
 
-- **Cero dependencias**: un único archivo `rage9_ach_notifier.dll` en la carpeta `mods\` del runner (no requiere `bbc_mods`, `VISE` ni tener Playnite abierto).
+- **Cero dependencias**: un único archivo `rage9_ach_notifier.dll` en la carpeta `mods\` del runner (funciona de forma independiente sin requerir `VISE` ni Playnite abierto).
 - **6 estilos configurables in-game (`F2` / tecla personalizable)**:
   - **GTAVI · Maré (Predeterminado)**: tarjeta superior central con foto polaroid inclinada, título en Georgia cursiva, sol poniente con palmera y barra de marea animada.
   - **GTAVI · Mirage**: marco art déco escalonado con rayos solares dorados, retrato centrado con doble borde y variantes rara/mítica.

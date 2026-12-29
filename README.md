@@ -8,7 +8,9 @@ Standalone C++17 mod (zero external dependencies) that intercepts real-time achi
 
 ## Previews
 
-![Overlay Animations Preview](docs/previews/preview-animations.gif)
+<p align="center">
+  <img src="docs/previews/preview-animations.gif" alt="Overlay Animations Preview" />
+</p>
 
 | `F2` Overlay — Settings | `F2` Overlay — Achievements (`X / 55`) |
 | :---: | :---: |
@@ -18,7 +20,7 @@ Standalone C++17 mod (zero external dependencies) that intercepts real-time achi
 
 ## Features
 
-- **Zero dependencies**: a single `rage9_ach_notifier.dll` file inside the runner's `mods\` folder (does not require `bbc_mods`, `VISE`, or Playnite running).
+- **Zero dependencies**: a single `rage9_ach_notifier.dll` file inside the runner's `mods\` folder (works standalone without `VISE` or Playnite running).
 - **6 customizable styles (`F2` / custom hotkey)**:
   - **GTAVI · Maré (Default)**: top-center card with tilted polaroid artwork, Georgia italic title, sunset disc with palm silhouette, and animated bottom tide bar.
   - **GTAVI · Mirage**: art-deco stepped frame with golden sunburst rays, centered double-bordered portrait, and rare/mythic colorways.

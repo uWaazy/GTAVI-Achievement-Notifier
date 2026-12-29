@@ -8,7 +8,9 @@ Mod standalone em C++17 (zero dependências externas) que intercepta eventos rea
 
 ## Previews
 
-![Preview Animado dos Overlays](../previews/preview-animations.gif)
+<p align="center">
+  <img src="../previews/preview-animations.gif" alt="Preview Animado dos Overlays" />
+</p>
 
 | Painel `F2` — Configurações | Painel `F2` — Conquistas (`X / 55`) |
 | :---: | :---: |
@@ -18,7 +20,7 @@ Mod standalone em C++17 (zero dependências externas) que intercepta eventos rea
 
 ## Recursos
 
-- **Zero dependências**: apenas um arquivo `rage9_ach_notifier.dll` na pasta `mods\` do runner (não depende de `bbc_mods`, `VISE` ou Playnite aberto).
+- **Zero dependências**: apenas um arquivo `rage9_ach_notifier.dll` na pasta `mods\` do runner (funciona de forma independente, sem exigir `VISE` ou Playnite aberto).
 - **6 estilos configuráveis in-game (`F2` / tecla personalizável)**:
   - **GTAVI · Maré (Padrão)**: cartão no topo central com foto polaroid inclinada, título em Georgia itálico, sol poente com palmeira e barra de maré animada na base.
   - **GTAVI · Mirage**: moldura art déco escalonada com raios solares dourados, retrato centralizado com borda dupla e variações rara/mítica.
