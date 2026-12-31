@@ -33,7 +33,7 @@ cl /nologo /O2 /MT /EHsc /utf-8 /std:c++17 /W3 /LD src\main.cpp /Fo:build\main.o
 if errorlevel 1 exit /b %errorlevel%
 echo [OK] Built: dist\mods\rage9_ach_notifier.dll
 if not exist "dist\plugins" mkdir "dist\plugins"
-cl /nologo /O2 /MT /EHsc /utf-8 /std:c++17 /W3 /LD /Isrc\vise src\vise_pause.cpp /Fo:build\vise_pause.obj /Fe:dist\plugins\gtavi_achievements.asi /link /IMPLIB:build\vise_pause.lib
+cl /nologo /O2 /MT /EHsc /utf-8 /std:c++17 /W3 /LD /Isrc\vise src\vise_pause.cpp /Fo:build\vise_pause.obj /Fe:dist\plugins\gtavi_achievements.asi user32.lib /link /IMPLIB:build\vise_pause.lib
 if errorlevel 1 exit /b %errorlevel%
 echo [OK] Built: dist\plugins\gtavi_achievements.asi
 exit /b 0

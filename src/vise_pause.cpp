@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <mutex>
 #include "vise/game_ui.hpp"
 #include "menu_api.h"
 
@@ -19,13 +20,22 @@ SetPauseFocus setPauseFocus;
 int language;
 uint32_t page;
 double elapsed;
-double focusElapsed;
+vise_handle_t hud{};
+std::mutex pageMutex;
+uint32_t tabIds[2]{};
+unsigned previousKeys;
+bool watchingPage;
+ULONGLONG lastOpenTime;
+ULONGLONG focusReadyAt;
+uint32_t pendingTab;
+ULONGLONG tabDeadline;
+ULONGLONG lastHudFrame;
 bool reported;
-int lastFocusedAchId;
 
 struct RowBinding {
     uint32_t rowId;
     int achId;
+    uint32_t tabId;
 };
 std::vector<RowBinding> pageRows;
 
@@ -60,14 +70,14 @@ void logStatus(const char* message, vise_status_t status) {
 }
 
 void clearPauseFocus() {
-    if (lastFocusedAchId != 0 && setPauseFocus) {
-        setPauseFocus(0);
-    }
-    lastFocusedAchId = 0;
+    if (setPauseFocus) setPauseFocus(0);
 }
 
 void destroyPage() {
     clearPauseFocus();
+    watchingPage = false;
+    focusReadyAt = 0;
+    tabIds[0] = tabIds[1] = 0;
     pageRows.clear();
     if (page) ui.settings_page_destroy(ui.ctx, page);
     page = 0;
@@ -75,7 +85,10 @@ void destroyPage() {
 
 int findAchForRow(uint32_t rowId) {
     for (const auto& b : pageRows) {
-        if (b.rowId == rowId) return b.achId;
+        if (b.rowId != rowId) continue;
+        if (pendingTab && pendingTab != b.tabId && GetTickCount64() < tabDeadline) return 0;
+        pendingTab = 0;
+        return b.achId;
     }
     return 0;
 }
@@ -102,6 +115,7 @@ vise_status_t showCatalog(const MenuCatalogV2& catalog, const Labels& strings) {
         uint32_t tab = 0, section = 0;
         status = ui.settings_page_tab_add(ui.ctx, page, earned ? strings.earned : strings.locked, &tab);
         if (status != VISE_OK) return status;
+        tabIds[group] = tab;
         status = ui.settings_page_section_add(ui.ctx, tab, summary, &section);
         if (status != VISE_OK) return status;
 
@@ -122,25 +136,18 @@ vise_status_t showCatalog(const MenuCatalogV2& catalog, const Labels& strings) {
         for (const auto* item : sorted) {
             char labelBuf[255];
             if (item->isMythic) {
-                std::snprintf(labelBuf, sizeof(labelBuf), "\xE2\x98\x85 [%s] %s",
+                std::snprintf(labelBuf, sizeof(labelBuf), "[%s] %s",
                     isPs5 ? strings.platTag : strings.mythicTag, item->title);
             } else if (item->isRare) {
-                std::snprintf(labelBuf, sizeof(labelBuf), "\xE2\x97\x86 [%s] %s",
+                std::snprintf(labelBuf, sizeof(labelBuf), "[%s] %s",
                     isPs5 ? strings.goldTag : strings.rareTag, item->title);
             } else {
                 std::snprintf(labelBuf, sizeof(labelBuf), "%s", item->title);
             }
 
             char help[512];
-            if (item->isMythic || item->isRare) {
-                std::snprintf(help, sizeof(help), "[%s]   |   %d G   |   %u%%   |   %s",
-                    item->isMythic ? (isPs5 ? strings.platTag : strings.mythicTag)
-                                   : (isPs5 ? strings.goldTag : strings.rareTag),
-                    item->score, item->percent, item->description);
-            } else {
-                std::snprintf(help, sizeof(help), "%d G   |   %u%%   |   %s",
-                    item->score, item->percent, item->description);
-            }
+            std::snprintf(help, sizeof(help), "%d G   |   %u%%   |   %s",
+                item->score, item->percent, item->description);
 
             vise_gameui_settings_row_desc_v1 row{};
             row.size = sizeof(row);
@@ -150,7 +157,7 @@ vise_status_t showCatalog(const MenuCatalogV2& catalog, const Labels& strings) {
             uint32_t id = 0;
             status = ui.settings_page_row_add(ui.ctx, section, &row, &id);
             if (status != VISE_OK) return status;
-            pageRows.push_back({id, item->id});
+            pageRows.push_back({id, item->id, tab});
         }
     }
     return ui.settings_page_open(ui.ctx, page);
@@ -180,6 +187,7 @@ int32_t VISE_CALL selectEntry(void*, vise_handle_t) {
         }
     }
     if (code < 1 || code > 3) return 0;
+    std::lock_guard<std::mutex> guard(pageMutex);
     const auto status = showCatalog(catalog, labels[code]);
     if (status != VISE_OK) {
         destroyPage();
@@ -187,33 +195,74 @@ int32_t VISE_CALL selectEntry(void*, vise_handle_t) {
         openOverlay();
     } else {
         logStatus("Native achievements page requested", status);
-        if (!pageRows.empty() && setPauseFocus) {
-            lastFocusedAchId = pageRows.front().achId;
-            setPauseFocus(lastFocusedAchId);
-        }
+        watchingPage = true;
+        pendingTab = 0;
+        const ULONGLONG now = GetTickCount64();
+        lastOpenTime = now;
+        focusReadyAt = now + 3000;
+        previousKeys = 3;
     }
     return 1;
 }
 
-void VISE_CALL update(void*, double dt) {
-    if (page && setPauseFocus && ui.settings_page_is_open && ui.settings_page_get_focused_row) {
-        focusElapsed += dt;
-        if (focusElapsed >= 0.08) {
-            focusElapsed = 0;
-            int32_t open = 0;
-            if (ui.settings_page_is_open(ui.ctx, page, &open) == VISE_OK && open) {
-                uint32_t focusedRow = 0;
-                if (ui.settings_page_get_focused_row(ui.ctx, page, &focusedRow) == VISE_OK) {
-                    int achId = findAchForRow(focusedRow);
-                    if (achId != 0 && achId != lastFocusedAchId) {
-                        lastFocusedAchId = achId;
-                        setPauseFocus(achId);
-                    }
-                }
-            } else {
-                clearPauseFocus();
-            }
+void refreshFocus(unsigned keys, bool foreground) {
+    if (!watchingPage || !page || !ui.settings_page_is_open || !ui.settings_page_get_focused_row) return;
+    const unsigned pressed = keys & ~previousKeys;
+    previousKeys = keys;
+    int32_t open = 0;
+    uint32_t row = 0;
+    if (!foreground || ui.settings_page_is_open(ui.ctx, page, &open) != VISE_OK) {
+        clearPauseFocus();
+        return;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (!open) {
+        clearPauseFocus();
+        if (now - lastOpenTime > 5000) watchingPage = false;
+        return;
+    }
+    lastOpenTime = now;
+    if (now < focusReadyAt) {
+        clearPauseFocus();
+        return;
+    }
+    if (pressed && pressed != 3 && tabIds[0] && tabIds[1] && ui.settings_page_select_tab) {
+        const uint32_t targetTab = tabIds[pressed == 1 ? 0 : 1];
+        if (ui.settings_page_select_tab(ui.ctx, page, targetTab) == VISE_OK) {
+            pendingTab = targetTab;
+            tabDeadline = GetTickCount64() + 350;
+            clearPauseFocus();
+            return;
         }
+    }
+    if (ui.settings_page_get_focused_row(ui.ctx, page, &row) != VISE_OK || !row) {
+        clearPauseFocus();
+        return;
+    }
+    if (setPauseFocus) setPauseFocus(findAchForRow(row));
+}
+
+void pollFocus() {
+    if (!watchingPage) return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    const unsigned left = (GetAsyncKeyState('Q') & 0x8000) ? 1u : 0u;
+    const unsigned right = ((GetAsyncKeyState('E') | GetAsyncKeyState('I')) & 0x8000) ? 2u : 0u;
+    refreshFocus(left | right, pid == GetCurrentProcessId());
+}
+
+// Script ticks can stop during pause. The HUD callback continues on the external VISE overlay.
+void VISE_CALL onHud(void*, const vise_draw_api_v1*) {
+    std::unique_lock<std::mutex> guard(pageMutex, std::try_to_lock);
+    if (!guard) return;
+    lastHudFrame = GetTickCount64();
+    pollFocus();
+}
+
+void VISE_CALL update(void*, double dt) {
+    {
+        std::unique_lock<std::mutex> guard(pageMutex, std::try_to_lock);
+        if (guard && (!hud.id || GetTickCount64() - lastHudFrame > 120)) pollFocus();
     }
 
     elapsed += dt;
@@ -275,14 +324,25 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
         !ui.settings_page_create || !ui.settings_page_destroy || !ui.settings_page_tab_add ||
         !ui.settings_page_section_add || !ui.settings_page_row_add) ui = {};
     elapsed = 2;
-    focusElapsed = 0;
-    lastFocusedAchId = 0;
-    return api->register_tick(api->ctx, update, nullptr, &tick);
+    if (ui.size < offsetof(vise_gameui_api_v1, settings_page_row_set_help)) ui.settings_page_is_open = nullptr;
+    if (ui.size < offsetof(vise_gameui_api_v1, settings_page_select_tab)) ui.settings_page_get_focused_row = nullptr;
+    if (ui.size < offsetof(vise_gameui_api_v1, settings_page_select_tab) + sizeof(ui.settings_page_select_tab))
+        ui.settings_page_select_tab = nullptr;
+    const auto status = api->register_tick(api->ctx, update, nullptr, &tick);
+    if (status != VISE_OK) return status;
+    if (api->register_hud && api->unregister_hud) {
+        const auto result = api->register_hud(api->ctx, onHud, nullptr, &hud);
+        logStatus("Pause HUD tracking", result);
+    }
+    return VISE_OK;
 }
 
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api) {
+    if (hud.id) api->unregister_hud(api->ctx, hud);
     if (tick.id) api->unregister_tick(api->ctx, tick);
     if (entry.id) api->unregister_pause_entry(api->ctx, entry);
+    std::lock_guard<std::mutex> guard(pageMutex);
+    hud = {};
     destroyPage();
     if (notifier) FreeLibrary(notifier);
     notifier = nullptr;

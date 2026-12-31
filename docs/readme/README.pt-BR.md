@@ -1,4 +1,4 @@
-# GTAVI Achievement Notifier · 1.4.0
+# GTAVI Achievement Notifier · 1.4.1
 
 **Idiomas:** [English](../../README.md) · **Português (BR)** · [Español](README.es.md)
 

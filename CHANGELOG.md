@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+- Fixed the achievement preview card in **Start → Achievements** appearing before the native pause screen finished loading by adding a 3-second cooldown before showing the focused card.
+- Improved pause menu focus tracking and tab switching synchronization between `gtavi_achievements.asi` and `rage9_ach_notifier.dll` (including unit tests in `tests/pause_test.cpp`).
+
 ## 1.4.0
 - Changed the default in-game overlay hotkey from `F7` to `F2` (still rebindable in Settings) and updated the VISE pause fallback to match.
 - Native **Start → Achievements** pause menu page (`plugins\gtavi_achievements.asi`, VISE 1.2.0+) now sorts unlocked and locked achievements **rarest-first** (Mythic/Platinum → Rare/Gold → Silver → Bronze), highlights rare achievements, and shows a live preview card with the real achievement icon, active platform badge, and golden highlight while browsing.

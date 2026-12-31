@@ -278,7 +278,12 @@ static Config g_cfg;
 static PauseMenu g_pauseMenu;
 static std::atomic<LangMode> g_menuLanguage{LangMode::Auto};
 static std::atomic<bool> g_openAchievements{false};
-static std::atomic<int> g_pauseFocusAchId{0};
+static std::atomic<ULONGLONG> g_pauseFocus{0};
+
+static int CurrentPauseFocus() {
+    const ULONGLONG snapshot = g_pauseFocus.load();
+    return GetTickCount64() - (snapshot >> 8) <= 180 ? static_cast<int>(snapshot & 255) : 0;
+}
 static std::vector<UnlockRecord> g_unlocks;
 static std::vector<ProgressRecord> g_progress;
 static std::deque<ToastItem> g_toastQueue;
@@ -1156,12 +1161,13 @@ static void SyncOverlayOwners(HWND game) {
     if (g_configHwnd) SetWindowLongPtrW(g_configHwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(g_backdropHwnd ? g_backdropHwnd : game));
 }
 
-static void RenderPauseFocusCard(HWND hwnd, int achId) {
+static bool RenderPauseFocusCard(HWND hwnd, int achId, const RECT& grc) {
     using namespace Gdiplus;
-    if (!hwnd || achId < 1 || achId > 55 || !kCatalog[achId].name) return;
-
-    const int W = 420;
-    const int H = 114;
+    if (!hwnd || achId < 1 || achId > 55 || !kCatalog[achId].name) return false;
+    const float scale = std::min((grc.right - grc.left) / 1920.f, (grc.bottom - grc.top) / 1080.f);
+    if (scale <= 0) return false;
+    const int W = static_cast<int>(620 * scale);
+    const int H = static_cast<int>(176 * scale);
 
     bool unlocked = false;
     uint32_t pct = 0;
@@ -1201,6 +1207,12 @@ static void RenderPauseFocusCard(HWND hwnd, int achId) {
 
     void* bits = nullptr;
     HBITMAP bmp = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp || !bits) {
+        if (bmp) DeleteObject(bmp);
+        if (memDc) DeleteDC(memDc);
+        if (screenDc) ReleaseDC(nullptr, screenDc);
+        return false;
+    }
     HGDIOBJ oldBmp = SelectObject(memDc, bmp);
 
     {
@@ -1220,127 +1232,61 @@ static void RenderPauseFocusCard(HWND hwnd, int achId) {
             default: break;
         }
 
-        Color accentCol = isRare ? Color(255, 245, 197, 66) : platCol;
-        Color bgTop = isRare ? Color(246, 56, 44, 18) : Color(244, 22, 18, 32);
-        Color bgBot = isRare ? Color(250, 32, 25, 12) : Color(248, 16, 14, 24);
-
+        g.ScaleTransform(scale, scale);
+        g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        const Color accent = isRare ? Color(255, 255, 212, 126) : platCol;
         GraphicsPath card;
-        AddRoundedRect(card, 4.0f, 4.0f, W - 8.0f, H - 8.0f, 11.0f);
-        LinearGradientBrush bg(PointF(4, 4), PointF(W - 4.0f, H - 4.0f), bgTop, bgBot);
-        g.FillPath(&bg, &card);
-
-        LinearGradientBrush topBar(PointF(16, 4), PointF(W - 16.0f, 4),
-            isRare ? Color(255, 250, 204, 21) : platCol,
-            isRare ? Color(255, 217, 119, 6) : Color(255, 168, 85, 247));
-        g.FillRectangle(&topBar, 16.0f, 4.0f, W - 32.0f, 3.0f);
-
-        Pen border(Color(isRare ? 210 : 135, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), isRare ? 1.7f : 1.2f);
-        g.DrawPath(&border, &card);
-
-        const float ax = 16.0f, ay = 20.0f, asz = 74.0f;
-        if (isRare) {
-            Pen gGlow(Color(140, 245, 197, 66), 3.0f);
-            g.DrawRectangle(&gGlow, ax - 2.0f, ay - 2.0f, asz + 4.0f, asz + 4.0f);
-        }
+        AddRoundedRect(card, 0, 0, 620, 176, 12);
+        LinearGradientBrush shade(PointF(0, 0), PointF(620, 176),
+            Color(184, 31, 15, 43), Color(100, 36, 17, 50));
+        g.FillPath(&shade, &card);
+        const float textX = artBmp ? 180.f : 24.f;
         if (artBmp) {
-            DrawIconImage(g, artBmp, ax, ay, asz, asz, 8.0f, !unlocked && pct == 0u, unlocked ? 1.0f : 0.72f);
-        } else {
-            GraphicsPath boxP;
-            AddRoundedRect(boxP, ax, ay, asz, asz, 8.0f);
-            SolidBrush boxBg(isRare ? Color(255, 72, 54, 20) : Color(255, 36, 32, 50));
-            g.FillPath(&boxBg, &boxP);
-            SolidBrush starBr(accentCol);
-            g.FillEllipse(&starBr, ax + 21.0f, ay + 21.0f, 32.0f, 32.0f);
+            DrawIconImage(g, artBmp, 16, 16, 144, 144, 8, false, unlocked ? 1.f : .86f);
+            GraphicsPath rim;
+            AddRoundedRect(rim, 16, 16, 144, 144, 8);
+            Pen edge(accent, 2.f);
+            g.DrawPath(&edge, &rim);
         }
-        GraphicsPath artRim;
-        AddRoundedRect(artRim, ax, ay, asz, asz, 8.0f);
-        Pen rimPen(Color(210, accentCol.GetR(), accentCol.GetG(), accentCol.GetB()), 1.6f);
-        g.DrawPath(&rimPen, &artRim);
-
-        FontFamily ff(L"Segoe UI");
-        Font fPlat(&ff, 10.0f, FontStyleBold, UnitPixel);
-        Font fTitle(&ff, 15.0f, FontStyleBold, UnitPixel);
-        Font fDesc(&ff, 11.5f, FontStyleRegular, UnitPixel);
-        Font fMeta(&ff, 10.5f, FontStyleBold, UnitPixel);
-
-        StringFormat sfLeft; sfLeft.SetTrimming(StringTrimmingEllipsisCharacter); sfLeft.SetFormatFlags(StringFormatFlagsNoWrap);
-        StringFormat sfRight; sfRight.SetAlignment(StringAlignmentFar); sfRight.SetFormatFlags(StringFormatFlagsNoWrap);
-
-        SolidBrush accentBr(accentCol);
-        SolidBrush whiteBr(Color(255, 250, 248, 255));
-        SolidBrush subBr(isRare ? Color(255, 242, 224, 178) : Color(255, 192, 186, 212));
-
-        // Platform logo pill + rarity indicator on top row
-        wchar_t topTag[96];
-        if (isMythic) {
-            std::swprintf(topTag, 96, L"%s  \u2022  \u2605 %s", platLabel,
-                LText(L"M\u00CDTICA", L"MYTHIC", L"M\u00CDTICO"));
-        } else if (isRare) {
-            std::swprintf(topTag, 96, L"%s  \u2022  \u25C6 %s", platLabel,
-                LText(L"RARA", L"RARE", L"RARO"));
-        } else {
-            std::swprintf(topTag, 96, L"%s", platLabel);
-        }
-        g.DrawString(topTag, -1, &fPlat, RectF(102.0f, 16.0f, 220.0f, 16.0f), &sfLeft, &accentBr);
-
-        wchar_t valBuf[48];
-        if (g_cfg.style == PlatformStyle::PlayStation5) {
-            const wchar_t* tn = L"Bronze";
-            if (meta.tier == TrophyTier::Silver) tn = LText(L"Prata", L"Silver", L"Plata");
-            else if (meta.tier == TrophyTier::Gold) tn = LText(L"Ouro", L"Gold", L"Oro");
-            else if (meta.tier == TrophyTier::Platinum) tn = LText(L"Platina", L"Platinum", L"Platino");
-            std::swprintf(valBuf, 48, L"%s", tn);
-        } else if (meta.gamerscore > 0) {
-            std::swprintf(valBuf, 48, L"%d G", meta.gamerscore);
-        } else {
-            std::swprintf(valBuf, 48, LText(L"Platina", L"Platinum", L"Platino"));
-        }
-        g.DrawString(valBuf, -1, &fMeta, RectF(W - 102.0f, 16.0f, 86.0f, 16.0f), &sfRight, &accentBr);
-
-        std::wstring titleW = Utf8ToWide(CatalogName(achId));
-        std::wstring descW = Utf8ToWide(CatalogDesc(achId));
-        g.DrawString(titleW.c_str(), -1, &fTitle, RectF(102.0f, 36.0f, W - 118.0f, 22.0f), &sfLeft, &whiteBr);
-        g.DrawString(descW.c_str(), -1, &fDesc, RectF(102.0f, 60.0f, W - 118.0f, 18.0f), &sfLeft, &subBr);
-
-        if (unlocked) {
-            std::wstring statusW = ts.empty()
-                ? std::wstring(LText(L"Desbloqueada", L"Unlocked", L"Desbloqueado"))
-                : (std::wstring(LText(L"Desbloqueada  \u2022  ", L"Unlocked  \u2022  ", L"Desbloqueado  \u2022  ")) + Utf8ToWide(ts.substr(0, 10)));
-            SolidBrush unlBr(isRare ? Color(255, 253, 224, 71) : Color(255, 74, 222, 128));
-            g.DrawString(statusW.c_str(), -1, &fMeta, RectF(102.0f, 84.0f, W - 118.0f, 16.0f), &sfLeft, &unlBr);
-        } else {
-            float barX = 102.0f, barW = W - 166.0f;
-            GraphicsPath bgP;
-            AddRoundedRect(bgP, barX, 89.0f, barW, 6.0f, 3.0f);
-            SolidBrush bBg(Color(55, 255, 255, 255));
-            g.FillPath(&bBg, &bgP);
-            if (pct > 0u) {
-                float fw = std::max(6.0f, barW * (static_cast<float>(pct) / 100.0f));
-                GraphicsPath fgP;
-                AddRoundedRect(fgP, barX, 89.0f, fw, 6.0f, 3.0f);
-                SolidBrush bFg(accentCol);
-                g.FillPath(&bFg, &fgP);
-            }
-            wchar_t pBuf[16];
-            std::swprintf(pBuf, 16, L"%u%%", pct);
-            g.DrawString(pBuf, -1, &fMeta, RectF(W - 60.0f, 83.0f, 44.0f, 16.0f), &sfRight, &subBr);
-        }
+        FontFamily family(L"Segoe UI");
+        Font tagFont(&family, 18.f, FontStyleBold, UnitPixel);
+        Font title(&family, 26.f, FontStyleBold, UnitPixel);
+        Font details(&family, 19.f, FontStyleRegular, UnitPixel);
+        SolidBrush highlight(accent), white(Color(255, 255, 251, 255));
+        StringFormat line;
+        line.SetFormatFlags(StringFormatFlagsNoWrap);
+        line.SetTrimming(StringTrimmingEllipsisCharacter);
+        std::wstring tag = platLabel;
+        if (isMythic) tag += LText(L"   /   M\u00cdTICA", L"   /   MYTHIC", L"   /   M\u00cdTICO");
+        else if (isRare) tag += LText(L"   /   RARA", L"   /   RARE", L"   /   RARO");
+        g.DrawString(tag.c_str(), -1, &tagFont, RectF(textX, 18, 600-textX, 29), &line, &highlight);
+        g.DrawString(Utf8ToWide(CatalogName(achId)).c_str(), -1, &title,
+            RectF(textX, 51, 600-textX, 41), &line, &white);
+        std::wstring status = unlocked ? LText(L"Desbloqueada", L"Unlocked", L"Desbloqueado")
+                                       : LText(L"Bloqueada", L"Locked", L"Bloqueado");
+        if (unlocked && !ts.empty()) status += L"   /   " + Utf8ToWide(ts.substr(0,10));
+        if (!unlocked) status += L"   /   " + std::to_wstring(pct) + L"%";
+        g.DrawString(status.c_str(), -1, &details, RectF(textX, 101, 600-textX, 31), &line, &white);
+        SolidBrush track(Color(55, 255, 255, 255));
+        g.FillRectangle(&track, textX, 146.f, 596.f-textX, 5.f);
+        if (pct) g.FillRectangle(&highlight, textX, 146.f, (596.f-textX)*std::min(pct,100u)/100.f, 5.f);
     }
 
-    RECT grc = GetGameRect();
-    POINT ptDst{ grc.right - W - 32, grc.top + 32 };
+    POINT ptDst{ grc.left + static_cast<LONG>((grc.right-grc.left)*.615f),
+                 grc.top + static_cast<LONG>((grc.bottom-grc.top)*.41f) };
     SIZE sz{ W, H };
     POINT ptSrc{ 0, 0 };
     BLENDFUNCTION bf{};
     bf.BlendOp = AC_SRC_OVER;
     bf.SourceConstantAlpha = 255;
     bf.AlphaFormat = AC_SRC_ALPHA;
-    UpdateLayeredWindow(hwnd, screenDc, &ptDst, &sz, memDc, &ptSrc, 0, &bf, ULW_ALPHA);
+    const BOOL drawn = UpdateLayeredWindow(hwnd, screenDc, &ptDst, &sz, memDc, &ptSrc, 0, &bf, ULW_ALPHA);
 
     SelectObject(memDc, oldBmp);
     DeleteObject(bmp);
     DeleteDC(memDc);
     ReleaseDC(nullptr, screenDc);
+    return drawn != FALSE;
 }
 
 static void RenderToastFrame(HWND hwnd, const ToastItem& item, PlatformStyle style, float alpha, float enterT, float exitT) {
@@ -2853,6 +2799,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     DWORD showStartTick = 0;
     bool prevToggle = false;
     HWND lastSyncedGame = nullptr;
+    RECT renderedPauseRect{};
     int renderedPauseFocusId = 0;
     PlatformStyle renderedPauseStyle = g_cfg.style;
 
@@ -2944,11 +2891,17 @@ static DWORD WINAPI OverlayThread(LPVOID) {
             }
         }
 
-        int focusId = g_pauseFocusAchId.load();
+        int focusId = CurrentPauseFocus();
         if (g_pauseCardHwnd) {
             if (focusId >= 1 && focusId <= 55 && gameFocused && !cfgVisible && !showing) {
-                if (focusId != renderedPauseFocusId || g_cfg.style != renderedPauseStyle || !IsWindowVisible(g_pauseCardHwnd)) {
-                    RenderPauseFocusCard(g_pauseCardHwnd, focusId);
+                const RECT bounds = GetGameRect();
+                if (!EqualRect(&bounds, &renderedPauseRect) || focusId != renderedPauseFocusId || g_cfg.style != renderedPauseStyle || !IsWindowVisible(g_pauseCardHwnd)) {
+                    if (!RenderPauseFocusCard(g_pauseCardHwnd, focusId, bounds) || CurrentPauseFocus() != focusId) {
+                        ShowWindow(g_pauseCardHwnd, SW_HIDE);
+                        Sleep(16);
+                        continue;
+                    }
+                    renderedPauseRect = bounds;
                     SetWindowPos(g_pauseCardHwnd, HWND_TOPMOST, 0, 0, 0, 0,
                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
                     renderedPauseFocusId = focusId;
@@ -3146,12 +3099,206 @@ static void InitPaths() {
     g_hadEmptyUnlocksAtBoot = g_unlocks.empty() && g_progress.empty();
 }
 
+static std::string FindHostAchievementsJson(const std::string& rootDir) {
+    if (rootDir.empty()) return {};
+    std::string dataDir = rootDir + "\\data";
+    WIN32_FIND_DATAA fd{};
+    HANDLE h = FindFirstFileA((dataDir + "\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return {};
+
+    std::string bestPath;
+    FILETIME bestTime{};
+    bool hasBest = false;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
+        if (std::strcmp(fd.cFileName, ".") == 0 || std::strcmp(fd.cFileName, "..") == 0) continue;
+        std::string candidate = dataDir + "\\" + fd.cFileName + "\\achievements.json";
+        WIN32_FILE_ATTRIBUTE_DATA attr{};
+        if (GetFileAttributesExA(candidate.c_str(), GetFileExInfoStandard, &attr)) {
+            if (!hasBest || CompareFileTime(&attr.ftLastWriteTime, &bestTime) > 0) {
+                bestTime = attr.ftLastWriteTime;
+                bestPath = candidate;
+                hasBest = true;
+            }
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return bestPath;
+}
+
+static bool ParseHostAchievementsJson(const std::string& path, std::vector<std::pair<int, uint32_t>>& outEntries) {
+    outEntries.clear();
+    FILE* f = nullptr;
+    if (fopen_s(&f, path.c_str(), "rb") != 0 || !f) return false;
+    std::fseek(f, 0, SEEK_END);
+    long sz = std::ftell(f);
+    if (sz <= 0 || sz > 4 * 1024 * 1024) {
+        std::fclose(f);
+        return false;
+    }
+    std::fseek(f, 0, SEEK_SET);
+    std::string text(static_cast<size_t>(sz), '\0');
+    size_t got = std::fread(&text[0], 1, static_cast<size_t>(sz), f);
+    std::fclose(f);
+    text.resize(got);
+
+    size_t entriesPos = text.find("\"entries\"");
+    if (entriesPos == std::string::npos) return false;
+    size_t pos = text.find('{', entriesPos);
+    if (pos == std::string::npos) return false;
+    ++pos;
+
+    while (pos < text.size()) {
+        while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t' || text[pos] == '\r' || text[pos] == '\n' || text[pos] == ',')) {
+            ++pos;
+        }
+        if (pos >= text.size() || text[pos] == '}') break;
+        if (text[pos] != '"') {
+            ++pos;
+            continue;
+        }
+        size_t keyEnd = text.find('"', pos + 1);
+        if (keyEnd == std::string::npos) break;
+        std::string key = text.substr(pos + 1, keyEnd - pos - 1);
+        size_t objStart = text.find('{', keyEnd + 1);
+        if (objStart == std::string::npos) break;
+        size_t objEnd = text.find('}', objStart + 1);
+        if (objEnd == std::string::npos) break;
+
+        char* endPtr = nullptr;
+        long numId = std::strtol(key.c_str(), &endPtr, 10);
+        if (endPtr && *endPtr == '\0' && numId >= 1 && numId <= 55 && kCatalog[numId].name) {
+            std::string body = text.substr(objStart, objEnd - objStart + 1);
+            size_t pctKey = body.find("\"percent\"");
+            if (pctKey != std::string::npos) {
+                size_t colon = body.find(':', pctKey + 9);
+                if (colon != std::string::npos) {
+                    size_t v = colon + 1;
+                    while (v < body.size() && (body[v] == ' ' || body[v] == '\t')) ++v;
+                    char* numEnd = nullptr;
+                    unsigned long pct = std::strtoul(body.c_str() + v, &numEnd, 10);
+                    if (numEnd != body.c_str() + v && pct >= 1ul && pct <= 100ul) {
+                        outEntries.emplace_back(static_cast<int>(numId), static_cast<uint32_t>(pct));
+                    }
+                }
+            }
+        }
+        pos = objEnd + 1;
+    }
+    return true;
+}
+
+static void SeedHostAchievementsSilent(const std::vector<std::pair<int, uint32_t>>& entries) {
+    bool changed = false;
+    EnterCriticalSection(&g_lock);
+    for (const auto& kv : entries) {
+        int numId = kv.first;
+        uint32_t pct = kv.second;
+        char idBuf[16];
+        std::snprintf(idBuf, sizeof(idBuf), "%d", numId);
+        std::string idStr(idBuf);
+        std::string nameStr = kCatalog[numId].name;
+
+        bool alreadyUnlocked = false;
+        for (const auto& u : g_unlocks) {
+            if (u.id == idStr || u.name == nameStr) {
+                alreadyUnlocked = true;
+                break;
+            }
+        }
+        if (pct >= 100u) {
+            if (!alreadyUnlocked) {
+                g_unlocks.push_back({ idStr, nameStr, GetUtcIso8601() });
+                g_progress.erase(
+                    std::remove_if(g_progress.begin(), g_progress.end(),
+                        [&](const ProgressRecord& p) { return p.id == idStr; }),
+                    g_progress.end());
+                changed = true;
+            }
+        } else if (!alreadyUnlocked) {
+            ProgressRecord* existing = nullptr;
+            for (auto& p : g_progress) {
+                if (p.id == idStr) {
+                    existing = &p;
+                    break;
+                }
+            }
+            if (!existing) {
+                g_progress.push_back({ idStr, nameStr, pct, GetUtcIso8601() });
+                changed = true;
+            } else if (pct > existing->percent) {
+                existing->percent = pct;
+                existing->updatedAt = GetUtcIso8601();
+                changed = true;
+            }
+        }
+    }
+    if (changed) {
+        WriteEventsJson(g_exeDir);
+        if (!g_parentDir.empty() && g_parentDir != g_exeDir) {
+            WriteEventsJson(g_parentDir);
+        }
+    }
+    g_startupSyncFinished = true;
+    LeaveCriticalSection(&g_lock);
+}
+
+static DWORD WINAPI HostAchievementsWatcherThread(LPVOID) {
+    std::string rootDir = g_parentDir.empty() ? g_exeDir : g_parentDir;
+    std::string jsonPath;
+    FILETIME lastWrite{};
+    DWORD lastSize = 0;
+    bool seeded = false;
+
+    while (InterlockedCompareExchange(&g_running, 1, 1) == 1) {
+        if (jsonPath.empty()) {
+            jsonPath = FindHostAchievementsJson(rootDir);
+            if (jsonPath.empty()) {
+                Sleep(1500);
+                continue;
+            }
+            char msg[320];
+            std::snprintf(msg, sizeof(msg), "Watching host achievements file: %s", jsonPath.c_str());
+            LogLine(msg);
+        }
+
+        WIN32_FILE_ATTRIBUTE_DATA attr{};
+        if (GetFileAttributesExA(jsonPath.c_str(), GetFileExInfoStandard, &attr)) {
+            bool modified = !seeded ||
+                CompareFileTime(&attr.ftLastWriteTime, &lastWrite) != 0 ||
+                attr.nFileSizeLow != lastSize;
+            if (modified) {
+                std::vector<std::pair<int, uint32_t>> entries;
+                if (ParseHostAchievementsJson(jsonPath, entries)) {
+                    lastWrite = attr.ftLastWriteTime;
+                    lastSize = attr.nFileSizeLow;
+                    if (!seeded) {
+                        SeedHostAchievementsSilent(entries);
+                        seeded = true;
+                    } else {
+                        for (const auto& kv : entries) {
+                            char idBuf[16];
+                            std::snprintf(idBuf, sizeof(idBuf), "%d", kv.first);
+                            RecordAchievementCall(idBuf, kv.second);
+                        }
+                    }
+                }
+            }
+        }
+        Sleep(500);
+    }
+    return 0;
+}
+
 static DWORD WINAPI HookWorkerThread(LPVOID) {
     InitPaths();
     LogLine("GTAVI Achievement Notifier initialized.");
 
     HANDLE uiThread = CreateThread(nullptr, 0, OverlayThread, nullptr, 0, nullptr);
     if (uiThread) CloseHandle(uiThread);
+
+    HANDLE hostWatchThread = CreateThread(nullptr, 0, HostAchievementsWatcherThread, nullptr, 0, nullptr);
+    if (hostWatchThread) CloseHandle(hostWatchThread);
 
     uintptr_t textStart = 0;
     size_t textSize = 0;
@@ -3251,7 +3398,8 @@ extern "C" __declspec(dllexport) int __cdecl GTAVI_ReadCatalogV2(MenuCatalogV2* 
 }
 
 extern "C" __declspec(dllexport) void __cdecl GTAVI_SetPauseFocusV1(int achievementId) {
-    g_pauseFocusAchId.store((achievementId >= 1 && achievementId <= 55) ? achievementId : 0);
+    g_pauseFocus.store(achievementId >= 1 && achievementId <= 55
+        ? (GetTickCount64() << 8) | static_cast<unsigned>(achievementId) : 0);
 }
 
 extern "C" __declspec(dllexport) void __cdecl GTAVI_OpenAchievementsV1() {
